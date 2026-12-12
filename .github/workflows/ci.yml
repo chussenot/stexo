@@ -26,14 +26,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
-      - name: apply cargo fmt and push back
-        run: |
-          cargo fmt
-          git config user.email "ci-probe@stexo.local"
-          git config user.name "ci-probe"
-          git add -u
-          git commit -m "style: apply cargo fmt [skip ci]" || true
-          git push origin "HEAD:refs/heads/ci/phase2-checks" || true
       - run: cargo fmt --check
 
   clippy:
