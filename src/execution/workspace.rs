@@ -22,7 +22,6 @@ use crate::definition::resolver::ExecutionPlan;
 pub struct Workspace {
     pub dir: PathBuf,
     pub instructions: PathBuf,
-    pub plan_json: PathBuf,
 }
 
 /// `<YYYYMMDDTHHMMSSZ>-<stage>`, with the stage sanitized to a safe directory
@@ -73,11 +72,7 @@ pub fn prepare(
         &dir.join("skills"),
     )?;
 
-    Ok(Workspace {
-        dir,
-        instructions,
-        plan_json,
-    })
+    Ok(Workspace { dir, instructions })
 }
 
 /// The agent's system context: every instruction of the plan, in order.
