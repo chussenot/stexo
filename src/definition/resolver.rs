@@ -104,6 +104,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
     let mut secrets = defaults.secrets;
     secrets.sort();
     secrets.dedup();
+    let skills = loader::list_skills(&def.root, &worker_id);
 
     Ok(ExecutionPlan {
         factory_name: def.factory.name.clone(),
@@ -117,7 +118,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         repositories,
         secrets,
         instructions,
-        skills: loader::list_skills(&def.root, &worker_id),
+        skills,
         stage_inputs: stage.inputs.clone(),
         stage_outputs: stage.outputs.clone(),
     })

@@ -1,7 +1,7 @@
-# TEMPORARY probe-branch variant of ci.yml: gates split into named jobs, plus
-# a notify job that fetches every job's log through the Actions API and pushes
-# it as ci-probe-logs.md on this branch ([skip ci] so it does not retrigger).
-# Not for merging; main keeps the single-job ci.yml.
+# TEMPORARY probe-branch variant of ci.yml: gates split into named jobs; the
+# fmt job applies `cargo fmt` and pushes the result back ([skip ci]); a notify
+# job fetches full job logs via the Actions API and pushes them as
+# ci-probe-logs.md. Not for merging; main keeps the single-job ci.yml.
 name: ci
 
 on:
@@ -26,6 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+      - name: apply cargo fmt and push back
+        run: |
+          cargo fmt
+          git config user.email "ci-probe@stexo.local"
+          git config user.name "ci-probe"
+          git add -u
+          git commit -m "style: apply cargo fmt [skip ci]" || true
+          git push origin "HEAD:refs/heads/ci/phase2-checks" || true
       - run: cargo fmt --check
 
   clippy:
@@ -48,14 +56,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
       - run: cargo build
-      - run: ./scripts/check-docs.sh
+      - run: bash scripts/check-docs.sh
 
   lines:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: File length (warning only)
-        run: ./scripts/check-lines.sh github
+        run: bash scripts/check-lines.sh github
 
   commits:
     if: github.event_name == 'pull_request'
@@ -96,7 +104,7 @@ jobs:
               echo '```'
             } >> ci-probe-logs.md
             curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/chussenot/stexo/actions/jobs/$id/logs" 2>/dev/null | tail -n 150 >> ci-probe-logs.md || echo "(log fetch failed)" >> ci-probe-logs.md
+              "https://api.github.com/repos/chussenot/stexo/actions/jobs/$id/logs" 2>/dev/null | tail -n 3000 >> ci-probe-logs.md || echo "(log fetch failed)" >> ci-probe-logs.md
             echo '```' >> ci-probe-logs.md
           done < /tmp/jobs.tsv
           git config user.email "ci-probe@stexo.local"

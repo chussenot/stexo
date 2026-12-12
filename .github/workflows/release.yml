@@ -138,8 +138,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          ./scripts/release-notes.sh --self-test
-          if [ -z "$(./scripts/release-notes.sh "$TAG")" ]; then
+          bash scripts/release-notes.sh --self-test
+          if [ -z "$(bash scripts/release-notes.sh "$TAG")" ]; then
             echo "::error::CHANGELOG.md has no section for $TAG. cog writes one on bump; a tag without one means the changelog was not committed with the version."
             exit 1
           fi
@@ -394,8 +394,8 @@ jobs:
           TAG: ${{ needs.resolve.outputs.tag }}
         run: |
           set -euo pipefail
-          ./scripts/release-notes.sh --self-test
-          ./scripts/release-notes.sh "$TAG" >/tmp/notes.md
+          bash scripts/release-notes.sh --self-test
+          bash scripts/release-notes.sh "$TAG" >/tmp/notes.md
           if [ ! -s /tmp/notes.md ]; then
             echo "::error::CHANGELOG.md has no section for $TAG."
             exit 1
@@ -428,4 +428,3 @@ jobs:
             --notes-file /tmp/notes.md \
             --verify-tag \
             dist/*.tar.gz dist/SHA256SUMS
-  
