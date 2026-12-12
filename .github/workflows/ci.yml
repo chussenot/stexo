@@ -86,18 +86,21 @@ jobs:
           set -u
           RUN_ID="${{ github.run_id }}"
           echo "# CI probe logs — run $RUN_ID (event ${{ github.event_name }})" > ci-probe-logs.md
-          gh api "repos/chussenot/stexo/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | [.name, (.conclusion // "none"), .id] | @tsv' > /tmp/jobs.tsv 2>/tmp/jobs.err || { echo "jobs list failed:" >> ci-probe-logs.md; cat /tmp/jobs.err >> ci-probe-logs.md; }
+          curl -s -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/chussenot/stexo/actions/runs/$RUN_ID/jobs?per_page=100" \
+            | python3 -c 'import sys,json; d=json.load(sys.stdin); [print(j["name"], j.get("conclusion") or "none", j["id"], sep="\t") for j in d.get("jobs",[])]' > /tmp/jobs.tsv 2>/tmp/jobs.err || { echo "jobs list failed:" >> ci-probe-logs.md; head -c 500 /tmp/jobs.err >> ci-probe-logs.md; }
           while IFS=$'\t' read -r name concl id; do
             {
               echo ""
               echo "## job $name — $concl"
               echo '```'
             } >> ci-probe-logs.md
-            gh api "repos/chussenot/stexo/actions/jobs/$id/logs" 2>/tmp/log.err | tail -n 120 >> ci-probe-logs.md || echo "(log fetch failed: $(head -c 300 /tmp/log.err))" >> ci-probe-logs.md
+            curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/chussenot/stexo/actions/jobs/$id/logs" 2>/dev/null | tail -n 150 >> ci-probe-logs.md || echo "(log fetch failed)" >> ci-probe-logs.md
             echo '```' >> ci-probe-logs.md
           done < /tmp/jobs.tsv
           git config user.email "ci-probe@stexo.local"
           git config user.name "ci-probe"
           git add ci-probe-logs.md
           git commit -m "ci: dump probe logs [skip ci]" || true
-          git push origin "HEAD:refs/heads/ci/phase2-checks" || echo "push failed" >> ci-probe-logs.md
+          git push origin "HEAD:refs/heads/ci/phase2-checks" || echo "push failed"
