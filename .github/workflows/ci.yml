@@ -1,6 +1,6 @@
 # TEMPORARY probe-branch variant of ci.yml: gates split into named jobs, plus
-# a notify job that fetches every job's log through the Actions API and posts
-# it as a PR comment so the failure reason is readable without the web UI.
+# a notify job that fetches every job's log through the Actions API and pushes
+# it as ci-probe-logs.md on this branch ([skip ci] so it does not retrigger).
 # Not for merging; main keeps the single-job ci.yml.
 name: ci
 
@@ -14,7 +14,7 @@ concurrency:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
   pull-requests: write
 
 env:
@@ -78,23 +78,26 @@ jobs:
     needs: [fmt, clippy, test, docs, lines, commits]
     runs-on: ubuntu-latest
     steps:
-      - name: dump job logs as PR comment
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: dump job logs into ci-probe-logs.md and push
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -u
           RUN_ID="${{ github.run_id }}"
-          gh api "repos/chussenot/stexo/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | [.name, (.conclusion // "none"), .id] | @tsv' > /tmp/jobs.tsv || exit 0
-          : > /tmp/body.md
-          echo "## CI probe logs (run $RUN_ID)" >> /tmp/body.md
+          echo "# CI probe logs — run $RUN_ID (event ${{ github.event_name }})" > ci-probe-logs.md
+          gh api "repos/chussenot/stexo/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | [.name, (.conclusion // "none"), .id] | @tsv' > /tmp/jobs.tsv 2>/tmp/jobs.err || { echo "jobs list failed:" >> ci-probe-logs.md; cat /tmp/jobs.err >> ci-probe-logs.md; }
           while IFS=$'\t' read -r name concl id; do
             {
               echo ""
-              echo "### job \`$name\` — $concl"
+              echo "## job $name — $concl"
               echo '```'
-              gh api "repos/chussenot/stexo/actions/jobs/$id/logs" 2>/dev/null | tail -n 80 || echo "(log fetch failed)"
-              echo '```'
-            } >> /tmp/body.md
+            } >> ci-probe-logs.md
+            gh api "repos/chussenot/stexo/actions/jobs/$id/logs" 2>/tmp/log.err | tail -n 120 >> ci-probe-logs.md || echo "(log fetch failed: $(head -c 300 /tmp/log.err))" >> ci-probe-logs.md
+            echo '```' >> ci-probe-logs.md
           done < /tmp/jobs.tsv
-          head -c 60000 /tmp/body.md > /tmp/body2.md
-          gh pr comment 1 --body-file /tmp/body2.md || true
+          git config user.email "ci-probe@stexo.local"
+          git config user.name "ci-probe"
+          git add ci-probe-logs.md
+          git commit -m "ci: dump probe logs [skip ci]" || true
+          git push origin "HEAD:refs/heads/ci/phase2-checks" || echo "push failed" >> ci-probe-logs.md
