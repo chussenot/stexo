@@ -1,0 +1,31 @@
+version: 2
+
+updates:
+  # Pinned SHAs are only safe if something keeps them moving: a SHA that nobody
+  # updates is a frozen action with whatever bugs it shipped with. Dependabot
+  # opens the PR and rewrites both the SHA and the trailing `# v4` comment,
+  # which is the only reason pinning by SHA is maintainable at all.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # Cargo is here because the dependency budget is deliberately small (clap,
+  # clap_complete, serde, serde_json, anyhow, chrono), which is exactly the
+  # situation where updates are cheap to review and worth taking. The version
+  # requirements in Cargo.toml are caret ranges, so most of what arrives here
+  # is a Cargo.lock bump rather than a manifest change — and the release builds
+  # --locked, so the lockfile IS what ships.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    # One PR for the routine bumps instead of six. Security updates are
+    # deliberately NOT grouped: they should arrive alone and be reviewable
+    # alone.
+    groups:
+      cargo-minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
