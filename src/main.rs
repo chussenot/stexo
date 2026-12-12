@@ -15,6 +15,7 @@ use crate::cli::{Cli, Command};
 mod cli;
 mod cmd;
 mod definition;
+mod execution;
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -22,6 +23,7 @@ fn main() -> ExitCode {
         Command::Hello(a) => cmd::hello::run(a, cli.json),
         Command::Completion(a) => cmd::completion::run(a, cli.json),
         Command::Resolve(a) => cmd::resolve::run(a, cli.json),
+        Command::Run(a) => cmd::run::run(a, cli.json),
     };
     match result {
         Ok(code) => ExitCode::from(code),

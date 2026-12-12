@@ -1,0 +1,149 @@
+//! `stexo run`: resolve a stage, prepare a run workspace, invoke the agent,
+//! and write a structured result. Phase 2 of the adapter.
+
+use std::fs;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use chrono::Utc;
+
+use crate::cli::RunArgs;
+use crate::definition::{loader, resolver};
+use crate::execution::{harness, result::RunResult, workspace};
+
+pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
+    let def = loader::load_factory(Path::new(&args.factory))?;
+    let plan = resolver::resolve(&def, &args.stage)?;
+
+    let started = Utc::now();
+    let run_id = workspace::run_id(&args.stage, started);
+    let base = args
+        .workspace
+        .as_ref()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| def.root.join(".stexo"));
+    let ws = workspace::prepare(&def.root, &plan, &base, &run_id)?;
+    let prompt = run_prompt(&plan, args);
+
+    let (status, exit_code, command, transcript): (
+        String,
+        Option<i32>,
+        Option<String>,
+        Option<String>,
+    ) = if args.dry_run {
+        let cmd = harness::build_command(&plan, &ws.dir, &prompt)?;
+        ("dry-run".to_string(), None, Some(cmd.display()), None)
+    } else {
+        let cmd = harness::build_command(&plan, &ws.dir, &prompt)?;
+        let (code, transcript) = harness::run(&cmd, &ws.dir)?;
+        let transcript_path = ws.dir.join("transcript.md");
+        fs::write(&transcript_path, &transcript)
+            .with_context(|| format!("cannot write {}", transcript_path.display()))?;
+        let status = if code == Some(0) { "success" } else { "failed" };
+        (
+            status.to_string(),
+            code,
+            Some(cmd.display()),
+            Some(transcript_path.display().to_string()),
+        )
+    };
+
+    let finished = Utc::now();
+    let result = RunResult {
+        run_id: run_id.clone(),
+        factory: plan.factory_name.clone(),
+        schema_version: plan.schema_version.clone(),
+        stage_id: plan.stage_id.clone(),
+        worker_id: plan.worker_id.clone(),
+        worker_role: plan.worker_role.clone(),
+        harness_type: plan.harness_type.clone(),
+        model: plan.model.clone(),
+        runner: plan.runner.clone(),
+        repo: args.repo.clone(),
+        git_ref: args.git_ref.clone(),
+        status: status.clone(),
+        exit_code,
+        command,
+        workspace: ws.dir.display().to_string(),
+        instructions: ws.instructions.display().to_string(),
+        transcript,
+        started_at: started.to_rfc3339(),
+        finished_at: finished.to_rfc3339(),
+        duration_ms: (finished - started).num_milliseconds() as u64,
+    };
+
+    let result_json = ws.dir.join("result.json");
+    fs::write(&result_json, serde_json::to_string_pretty(&result)?)
+        .with_context(|| format!("cannot write {}", result_json.display()))?;
+
+    // One JSON line per run, ledger-style, at the workspace base.
+    let ledger = base.join("runs.jsonl");
+    let mut line = serde_json::to_string(&result)?;
+    line.push('\n');
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&ledger)
+        .with_context(|| format!("cannot append to {}", ledger.display()))?;
+    file.write_all(line.as_bytes())
+        .with_context(|| format!("cannot write {}", ledger.display()))?;
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&result)?);
+    } else {
+        print_result(&result);
+    }
+
+    Ok(if result.status == "success" || result.status == "dry-run" {
+        crate::cmd::EXIT_OK
+    } else {
+        crate::cmd::EXIT_ERROR
+    })
+}
+
+/// The prompt handed to the agent: the stage inputs when the blueprint
+/// declares them, plus the target repo/ref when given on the command line.
+fn run_prompt(plan: &resolver::ExecutionPlan, args: &RunArgs) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(inputs) = &plan.stage_inputs {
+        parts.push(inputs.clone());
+    } else {
+        parts.push(format!(
+            "Run blueprint stage `{}` of factory `{}`.",
+            plan.stage_id, plan.factory_name
+        ));
+    }
+    if let Some(repo) = &args.repo {
+        let mut s = format!("Target repository: {repo}");
+        if let Some(r) = &args.git_ref {
+            s.push_str(&format!(" at ref {r}"));
+        }
+        parts.push(s);
+    }
+    parts.join("\n\n")
+}
+
+fn print_result(r: &RunResult) {
+    println!("run {}", r.run_id);
+    println!(
+        "  factory:    {} (schemaVersion {})",
+        r.factory, r.schema_version
+    );
+    println!("  stage:      {} -> worker {}", r.stage_id, r.worker_id);
+    if let Some(m) = &r.model {
+        println!("  model:      {m}");
+    }
+    if let Some(cmd) = &r.command {
+        println!("  command:    {cmd}");
+    }
+    println!("  status:     {}", r.status);
+    if let Some(code) = r.exit_code {
+        println!("  exit code:  {code}");
+    }
+    println!("  workspace:  {}", r.workspace);
+    println!("  result:     {}/result.json", r.workspace);
+    if let Some(t) = &r.transcript {
+        println!("  transcript: {t}");
+    }
+}

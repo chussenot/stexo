@@ -1,0 +1,238 @@
+//! End-to-end tests for `stexo run` against the fixture factory.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn stexo() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_stexo"))
+}
+
+const FIXTURE: &str = "tests/fixtures/factory";
+
+fn temp_dir(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("stexo-run-test-{}-{tag}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// Read back the single run under a workspace: (run_id, result.json).
+fn run_result(workspace: &Path) -> (String, serde_json::Value) {
+    let runs = workspace.join("runs");
+    let entries: Vec<_> = fs::read_dir(&runs).unwrap().flatten().collect();
+    assert_eq!(entries.len(), 1, "one run dir under {}", runs.display());
+    let run_dir = entries[0].path();
+    let run_id = run_dir.file_name().unwrap().to_str().unwrap().to_string();
+    let result: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(run_dir.join("result.json")).unwrap()).unwrap();
+    (run_id, result)
+}
+
+#[test]
+fn dry_run_prepares_workspace_and_prints_command() {
+    let ws = temp_dir("dry");
+    let out = stexo()
+        .args([
+            "run",
+            "--factory",
+            FIXTURE,
+            "--stage",
+            "review",
+            "--workspace",
+        ])
+        .arg(&ws)
+        .arg("--dry-run")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let s = String::from_utf8(out.stdout).unwrap();
+    assert!(s.contains("status:     dry-run"), "{s}");
+    assert!(s.contains("--append-system-prompt-file"), "{s}");
+
+    let (run_id, result) = run_result(&ws);
+    assert!(run_id.ends_with("-review"), "{run_id}");
+    assert_eq!(result["status"], "dry-run");
+    assert_eq!(result["stageId"], "review");
+    assert_eq!(result["workerId"], "implement");
+    assert_eq!(result["harnessType"], "claude-code");
+    assert_eq!(result["model"], "claude-opus-4-6");
+    assert_eq!(result["runner"], "linux-standard");
+    assert!(result["transcript"].is_null());
+    assert!(result["command"].as_str().unwrap().contains("--print"));
+
+    let run_dir = ws.join("runs").join(&run_id);
+    let plan: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(run_dir.join("plan.json")).unwrap()).unwrap();
+    assert_eq!(plan["stageId"], "review");
+    assert_eq!(plan["workerId"], "implement");
+
+    let instructions = fs::read_to_string(run_dir.join("instructions.md")).unwrap();
+    assert!(
+        instructions.contains("You are the Implementation worker"),
+        "{instructions}"
+    );
+    assert!(
+        instructions.contains("Review the diff and run the test suite."),
+        "{instructions}"
+    );
+    assert!(run_dir.join("skills/repo-hygiene/SKILL.md").is_file());
+    assert!(run_dir.join("skills/pr-flow/SKILL.md").is_file());
+    assert!(!run_dir.join("transcript.md").exists());
+
+    let ledger = fs::read_to_string(ws.join("runs.jsonl")).unwrap();
+    assert_eq!(ledger.lines().count(), 1, "{ledger}");
+    let line: serde_json::Value = serde_json::from_str(ledger.trim()).unwrap();
+    assert_eq!(line["runId"], run_id);
+
+    let _ = fs::remove_dir_all(&ws);
+}
+
+#[test]
+fn run_json_prints_the_result_with_repo_and_ref() {
+    let ws = temp_dir("json");
+    let out = stexo()
+        .args([
+            "run",
+            "--factory",
+            FIXTURE,
+            "--stage",
+            "review",
+            "--repo",
+            "acme-eng/storefront",
+            "--ref",
+            "main",
+            "--workspace",
+        ])
+        .arg(&ws)
+        .arg("--dry-run")
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["status"], "dry-run");
+    assert_eq!(v["stageId"], "review");
+    assert_eq!(v["repo"], "acme-eng/storefront");
+    assert_eq!(v["gitRef"], "main");
+    assert!(v["runId"].as_str().unwrap().ends_with("-review"));
+    assert!(v["startedAt"].as_str().unwrap().ends_with("+00:00"));
+
+    let _ = fs::remove_dir_all(&ws);
+}
+
+#[cfg(unix)]
+#[test]
+fn run_invokes_the_harness_and_records_the_transcript() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let ws = temp_dir("harness-ok");
+    let fake = ws.join("fake-claude");
+    fs::write(&fake, "#!/bin/sh\necho \"fake transcript for: $@\"\n").unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let out = stexo()
+        .args([
+            "run",
+            "--factory",
+            FIXTURE,
+            "--stage",
+            "review",
+            "--workspace",
+        ])
+        .arg(&ws)
+        .env("STEXO_HARNESS_BIN", &fake)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let s = String::from_utf8(out.stdout).unwrap();
+    assert!(s.contains("status:     success"), "{s}");
+
+    let (run_id, result) = run_result(&ws);
+    assert_eq!(result["status"], "success");
+    assert_eq!(result["exitCode"], 0);
+    let run_dir = ws.join("runs").join(&run_id);
+    let transcript = fs::read_to_string(run_dir.join("transcript.md")).unwrap();
+    assert!(transcript.contains("fake transcript for:"), "{transcript}");
+    assert!(transcript.contains("--append-system-prompt-file"), "{transcript}");
+
+    let _ = fs::remove_dir_all(&ws);
+}
+
+#[cfg(unix)]
+#[test]
+fn run_reports_agent_failure() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let ws = temp_dir("harness-ko");
+    let fake = ws.join("fake-claude");
+    fs::write(&fake, "#!/bin/sh\necho boom >&2\nexit 3\n").unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let out = stexo()
+        .args([
+            "run",
+            "--factory",
+            FIXTURE,
+            "--stage",
+            "review",
+            "--workspace",
+        ])
+        .arg(&ws)
+        .env("STEXO_HARNESS_BIN", &fake)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+
+    let (_run_id, result) = run_result(&ws);
+    assert_eq!(result["status"], "failed");
+    assert_eq!(result["exitCode"], 3);
+    let transcript = fs::read_to_string(
+        ws.join("runs")
+            .read_dir()
+            .unwrap()
+            .flatten()
+            .next()
+            .unwrap()
+            .path()
+            .join("transcript.md"),
+    )
+    .unwrap();
+    assert!(transcript.contains("boom"), "{transcript}");
+
+    let _ = fs::remove_dir_all(&ws);
+}
+
+#[test]
+fn run_unknown_stage_fails_with_reason() {
+    let ws = temp_dir("nope");
+    let out = stexo()
+        .args([
+            "run",
+            "--factory",
+            FIXTURE,
+            "--stage",
+            "nope",
+            "--workspace",
+        ])
+        .arg(&ws)
+        .arg("--dry-run")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no stage"));
+
+    let _ = fs::remove_dir_all(&ws);
+}

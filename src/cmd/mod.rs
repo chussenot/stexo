@@ -1,6 +1,7 @@
 pub mod completion;
 pub mod hello;
 pub mod resolve;
+pub mod run;
 
 /// Answered.
 pub const EXIT_OK: u8 = 0;

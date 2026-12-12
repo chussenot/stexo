@@ -32,6 +32,8 @@ pub enum Command {
     Completion(CompletionArgs),
     /// Resolve an OFS blueprint stage into an execution plan (no agent launched).
     Resolve(ResolveArgs),
+    /// Execute an OFS blueprint stage: workspace, agent, structured result.
+    Run(RunArgs),
 }
 
 #[derive(Debug, Args)]
@@ -56,4 +58,27 @@ pub struct ResolveArgs {
     /// Blueprint stage to resolve.
     #[arg(long)]
     pub stage: String,
+}
+
+#[derive(Debug, Args)]
+pub struct RunArgs {
+    /// Directory containing factory.yaml.
+    #[arg(long, default_value = ".")]
+    pub factory: String,
+    /// Blueprint stage to execute.
+    #[arg(long)]
+    pub stage: String,
+    /// Target repository, as owner/name, recorded in the run result.
+    #[arg(long)]
+    pub repo: Option<String>,
+    /// Git ref (branch, tag or commit) the stage runs against.
+    #[arg(long = "ref")]
+    pub git_ref: Option<String>,
+    /// Workspace base directory; the run lives in <DIR>/runs/<run-id>.
+    /// Defaults to <factory>/.stexo.
+    #[arg(long)]
+    pub workspace: Option<String>,
+    /// Prepare the workspace and print the agent command without spawning it.
+    #[arg(long)]
+    pub dry_run: bool,
 }

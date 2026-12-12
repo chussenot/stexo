@@ -44,7 +44,8 @@ mise run check      # the full CI gate locally: fmt, clippy, test, line length, 
 See [docs/cli.md](docs/cli.md). Quick look:
 
 ```bash
-stexo resolve --factory . --stage implement   # OFS phase 1: plan, no agent
+stexo resolve --factory . --stage implement            # OFS phase 1: plan, no agent
+stexo run --factory . --stage implement --dry-run      # OFS phase 2: workspace + agent command
 stexo hello --name stexo
 stexo completion bash > "$HOME/.local/share/bash-completion/completions/stexo"
 ```

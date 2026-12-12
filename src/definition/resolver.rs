@@ -33,6 +33,9 @@ pub struct ExecutionPlan {
 pub struct Instruction {
     pub source: String,
     pub lines: usize,
+    /// The full text, so phase 2 can write it into the run workspace without
+    /// re-reading the definition tree.
+    pub text: String,
 }
 
 pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan> {
@@ -73,12 +76,14 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
     let mut instructions = vec![Instruction {
         source: format!("workers/{worker_id}/worker.md (body)"),
         lines: worker.instructions.lines().count(),
+        text: worker.instructions.clone(),
     }];
     if let Some(prompt) = &stage.prompt {
         match prompt {
             Prompt::Inline(text) => instructions.push(Instruction {
                 source: "blueprint stage prompt (inline)".to_string(),
                 lines: text.lines().count(),
+                text: text.clone(),
             }),
             Prompt::File { file } => {
                 let path = def.root.join(file);
@@ -87,6 +92,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
                 instructions.push(Instruction {
                     source: file.clone(),
                     lines: text.lines().count(),
+                    text,
                 });
             }
         }

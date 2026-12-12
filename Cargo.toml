@@ -25,6 +25,9 @@ serde_json = "1"
 # every worker file is Markdown with a YAML frontmatter block. serde_yaml parses
 # both into the typed structs in src/definition/.
 serde_yaml = "0.9"
+# Renders run ids and the startedAt/finishedAt timestamps of `stexo run`
+# results in UTC, instead of hand-rolling a civil-calendar conversion.
+chrono = "0.4"
 
 [profile.release]
 debug = 1
