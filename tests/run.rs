@@ -24,8 +24,8 @@ fn run_result(workspace: &Path) -> (String, serde_json::Value) {
     assert_eq!(entries.len(), 1, "one run dir under {}", runs.display());
     let run_dir = entries[0].path();
     let run_id = run_dir.file_name().unwrap().to_str().unwrap().to_string();
-    let result: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(run_dir.join("result.json")).unwrap()).unwrap();
+    let text = fs::read_to_string(run_dir.join("result.json")).unwrap();
+    let result: serde_json::Value = serde_json::from_str(&text).unwrap();
     (run_id, result)
 }
 
@@ -66,8 +66,8 @@ fn dry_run_prepares_workspace_and_prints_command() {
     assert!(result["command"].as_str().unwrap().contains("--print"));
 
     let run_dir = ws.join("runs").join(&run_id);
-    let plan: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(run_dir.join("plan.json")).unwrap()).unwrap();
+    let text = fs::read_to_string(run_dir.join("plan.json")).unwrap();
+    let plan: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(plan["stageId"], "review");
     assert_eq!(plan["workerId"], "implement");
 
@@ -166,7 +166,10 @@ fn run_invokes_the_harness_and_records_the_transcript() {
     let run_dir = ws.join("runs").join(&run_id);
     let transcript = fs::read_to_string(run_dir.join("transcript.md")).unwrap();
     assert!(transcript.contains("fake transcript for:"), "{transcript}");
-    assert!(transcript.contains("--append-system-prompt-file"), "{transcript}");
+    assert!(
+        transcript.contains("--append-system-prompt-file"),
+        "{transcript}"
+    );
 
     let _ = fs::remove_dir_all(&ws);
 }
@@ -196,20 +199,11 @@ fn run_reports_agent_failure() {
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
 
-    let (_run_id, result) = run_result(&ws);
+    let (run_id, result) = run_result(&ws);
     assert_eq!(result["status"], "failed");
     assert_eq!(result["exitCode"], 3);
-    let transcript = fs::read_to_string(
-        ws.join("runs")
-            .read_dir()
-            .unwrap()
-            .flatten()
-            .next()
-            .unwrap()
-            .path()
-            .join("transcript.md"),
-    )
-    .unwrap();
+    let transcript =
+        fs::read_to_string(ws.join("runs").join(&run_id).join("transcript.md")).unwrap();
     assert!(transcript.contains("boom"), "{transcript}");
 
     let _ = fs::remove_dir_all(&ws);

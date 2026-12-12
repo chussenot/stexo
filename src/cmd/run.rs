@@ -26,12 +26,7 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
     let ws = workspace::prepare(&def.root, &plan, &base, &run_id)?;
     let prompt = run_prompt(&plan, args);
 
-    let (status, exit_code, command, transcript): (
-        String,
-        Option<i32>,
-        Option<String>,
-        Option<String>,
-    ) = if args.dry_run {
+    let (status, exit_code, command, transcript) = if args.dry_run {
         let cmd = harness::build_command(&plan, &ws.dir, &prompt)?;
         ("dry-run".to_string(), None, Some(cmd.display()), None)
     } else {
@@ -95,11 +90,13 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
         print_result(&result);
     }
 
-    Ok(if result.status == "success" || result.status == "dry-run" {
-        crate::cmd::EXIT_OK
-    } else {
-        crate::cmd::EXIT_ERROR
-    })
+    Ok(
+        if result.status == "success" || result.status == "dry-run" {
+            crate::cmd::EXIT_OK
+        } else {
+            crate::cmd::EXIT_ERROR
+        },
+    )
 }
 
 /// The prompt handed to the agent: the stage inputs when the blueprint

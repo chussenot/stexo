@@ -42,11 +42,7 @@ impl HarnessCommand {
 }
 
 /// Build the agent command for the plan's harness type.
-pub fn build_command(
-    plan: &ExecutionPlan,
-    run_dir: &Path,
-    prompt: &str,
-) -> Result<HarnessCommand> {
+pub fn build_command(plan: &ExecutionPlan, run_dir: &Path, prompt: &str) -> Result<HarnessCommand> {
     match plan.harness_type.as_deref().unwrap_or("") {
         "claude-code" => {
             // STEXO_HARNESS_BIN lets a test or a site-specific install point at
@@ -108,7 +104,9 @@ mod tests {
         assert_eq!(cmd.args[0], "--print");
         assert!(cmd.args.contains(&"--model".to_string()));
         assert!(cmd.args.contains(&"claude-opus-4-6".to_string()));
-        assert!(cmd.args.contains(&"--append-system-prompt-file".to_string()));
+        assert!(cmd
+            .args
+            .contains(&"--append-system-prompt-file".to_string()));
         assert!(cmd
             .args
             .iter()
@@ -131,6 +129,9 @@ mod tests {
         let mut plan = fixture_plan();
         plan.harness_type = Some("codex".to_string());
         let err = build_command(&plan, Path::new("/tmp/run-x"), "do it").unwrap_err();
-        assert!(format!("{err:#}").contains("unsupported harness"), "{err:#}");
+        assert!(
+            format!("{err:#}").contains("unsupported harness"),
+            "{err:#}"
+        );
     }
 }

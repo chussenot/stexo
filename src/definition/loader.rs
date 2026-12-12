@@ -18,7 +18,9 @@ use serde::Deserialize;
 pub struct FactoryYaml {
     pub schema_version: String,
     pub name: String,
+    /// Parsed for schema completeness; not surfaced in the plan yet.
     #[serde(default)]
+    #[allow(dead_code)]
     pub description: Option<String>,
     #[serde(default)]
     pub repositories: Vec<Repository>,
@@ -49,7 +51,9 @@ pub struct WorkerDefaults {
 pub struct Blueprint {
     #[serde(default)]
     pub worker: Option<String>,
+    /// Parsed for schema completeness; resolution is stage-driven, not start-driven.
     #[serde(default)]
+    #[allow(dead_code)]
     pub start: Option<Start>,
     #[serde(default)]
     pub stages: BTreeMap<String, Stage>,
@@ -57,6 +61,7 @@ pub struct Blueprint {
 
 #[derive(Debug, Deserialize)]
 pub struct Start {
+    #[allow(dead_code)]
     pub to: String,
 }
 
@@ -90,7 +95,9 @@ pub struct WorkerFile {
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkerFrontmatter {
+    /// Parsed for schema completeness; not surfaced in the plan yet.
     #[serde(default)]
+    #[allow(dead_code)]
     pub description: Option<String>,
     #[serde(default)]
     pub worker_role: Option<String>,
@@ -117,10 +124,10 @@ pub struct FactoryDefinition {
 
 pub fn load_factory(root: &Path) -> Result<FactoryDefinition> {
     let path = root.join("factory.yaml");
-    let text = fs::read_to_string(&path)
-        .with_context(|| format!("cannot read {}", path.display()))?;
-    let factory: FactoryYaml = serde_yaml::from_str(&text)
-        .with_context(|| format!("cannot parse {}", path.display()))?;
+    let text =
+        fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?;
+    let factory: FactoryYaml =
+        serde_yaml::from_str(&text).with_context(|| format!("cannot parse {}", path.display()))?;
     Ok(FactoryDefinition {
         root: root.to_path_buf(),
         factory,
@@ -140,10 +147,7 @@ pub fn split_frontmatter(text: &str) -> Result<(serde_yaml::Value, String)> {
     let rest = rest
         .strip_prefix("\n---")
         .ok_or_else(|| anyhow!("frontmatter block is not closed by a --- line"))?;
-    let body = rest
-        .trim_start_matches(|c| c == '\r' || c == '\n')
-        .trim_end()
-        .to_string();
+    let body = rest.trim_start_matches(['\r', '\n']).trim_end().to_string();
     let value: serde_yaml::Value =
         serde_yaml::from_str(fm).context("cannot parse YAML frontmatter")?;
     Ok((value, body))
