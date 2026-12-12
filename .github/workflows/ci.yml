@@ -1,6 +1,7 @@
-# TEMPORARY probe-branch variant of ci.yml: the single `check` job is split
-# into one job per gate so each gate is a separately named check run readable
-# on the pull request. Not for merging; main keeps the single-job version.
+# TEMPORARY probe-branch variant of ci.yml: gates split into named jobs, plus
+# a notify job that fetches every job's log through the Actions API and posts
+# it as a PR comment so the failure reason is readable without the web UI.
+# Not for merging; main keeps the single-job ci.yml.
 name: ci
 
 on:
@@ -10,6 +11,11 @@ on:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -66,3 +72,29 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: cog check --ignore-merge-commits "${BASE}..HEAD"
+
+  notify:
+    if: always()
+    needs: [fmt, clippy, test, docs, lines, commits]
+    runs-on: ubuntu-latest
+    steps:
+      - name: dump job logs as PR comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          RUN_ID="${{ github.run_id }}"
+          gh api "repos/chussenot/stexo/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | [.name, (.conclusion // "none"), .id] | @tsv' > /tmp/jobs.tsv || exit 0
+          : > /tmp/body.md
+          echo "## CI probe logs (run $RUN_ID)" >> /tmp/body.md
+          while IFS=$'\t' read -r name concl id; do
+            {
+              echo ""
+              echo "### job \`$name\` — $concl"
+              echo '```'
+              gh api "repos/chussenot/stexo/actions/jobs/$id/logs" 2>/dev/null | tail -n 80 || echo "(log fetch failed)"
+              echo '```'
+            } >> /tmp/body.md
+          done < /tmp/jobs.tsv
+          head -c 60000 /tmp/body.md > /tmp/body2.md
+          gh pr comment 1 --body-file /tmp/body2.md || true
