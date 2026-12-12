@@ -81,7 +81,8 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
         .append(true)
         .open(&ledger)
         .with_context(|| format!("cannot append to {}", ledger.display()))?;
-    file.write_all(line.as_bytes()).with_context(|| format!("cannot write {}", ledger.display()))?;
+    file.write_all(line.as_bytes())
+        .with_context(|| format!("cannot write {}", ledger.display()))?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&result)?);
@@ -89,11 +90,13 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
         print_result(&result);
     }
 
-    Ok(if result.status == "success" || result.status == "dry-run" {
-        crate::cmd::EXIT_OK
-    } else {
-        crate::cmd::EXIT_ERROR
-    })
+    Ok(
+        if result.status == "success" || result.status == "dry-run" {
+            crate::cmd::EXIT_OK
+        } else {
+            crate::cmd::EXIT_ERROR
+        },
+    )
 }
 
 /// The prompt handed to the agent: the stage inputs when the blueprint
@@ -120,7 +123,10 @@ fn run_prompt(plan: &resolver::ExecutionPlan, args: &RunArgs) -> String {
 
 fn print_result(r: &RunResult) {
     println!("run {}", r.run_id);
-    println!("  factory:    {} (schemaVersion {})", r.factory, r.schema_version);
+    println!(
+        "  factory:    {} (schemaVersion {})",
+        r.factory, r.schema_version
+    );
     println!("  stage:      {} -> worker {}", r.stage_id, r.worker_id);
     if let Some(m) = &r.model {
         println!("  model:      {m}");

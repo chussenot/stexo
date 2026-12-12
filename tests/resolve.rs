@@ -14,9 +14,16 @@ fn resolve_stage_prints_readable_plan() {
         .args(["resolve", "--factory", FIXTURE, "--stage", "triage"])
         .output()
         .unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let s = String::from_utf8(out.stdout).unwrap();
-    assert!(s.contains("no agent launched"), "plan says what it does: {s}");
+    assert!(
+        s.contains("no agent launched"),
+        "plan says what it does: {s}"
+    );
     assert!(s.contains("factory:    acme-engineering"), "{s}");
     assert!(s.contains("stage:      triage"), "{s}");
     assert!(s.contains("worker:     implement (role: implement)"), "{s}");
@@ -34,7 +41,14 @@ fn resolve_stage_prints_readable_plan() {
 #[test]
 fn resolve_json_is_structured() {
     let out = stexo()
-        .args(["resolve", "--factory", FIXTURE, "--stage", "review", "--json"])
+        .args([
+            "resolve",
+            "--factory",
+            FIXTURE,
+            "--stage",
+            "review",
+            "--json",
+        ])
         .output()
         .unwrap();
     assert!(out.status.success());
@@ -49,7 +63,9 @@ fn resolve_json_is_structured() {
     assert_eq!(v["runner"], "linux-standard");
     assert_eq!(v["repositories"][0], "acme-eng/storefront");
     let instructions = v["instructions"].as_array().unwrap();
-    assert!(instructions.iter().any(|i| i["source"] == "blueprint stage prompt (inline)"));
+    assert!(instructions
+        .iter()
+        .any(|i| i["source"] == "blueprint stage prompt (inline)"));
     let skills = v["skills"].as_array().unwrap();
     assert!(skills.iter().any(|s| s == "repo-hygiene"));
     assert!(skills.iter().any(|s| s == "pr-flow"));
@@ -57,7 +73,10 @@ fn resolve_json_is_structured() {
 
 #[test]
 fn resolve_unknown_stage_fails_with_reason() {
-    let out = stexo().args(["resolve", "--factory", FIXTURE, "--stage", "nope"]).output().unwrap();
+    let out = stexo()
+        .args(["resolve", "--factory", FIXTURE, "--stage", "nope"])
+        .output()
+        .unwrap();
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("no stage"));
 }

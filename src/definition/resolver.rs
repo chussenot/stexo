@@ -66,7 +66,10 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
 
     // SPEC §4: worker frontmatter overrides workerDefaults.
     let harness = worker.frontmatter.harness.clone();
-    let model = harness.as_ref().and_then(|h| h.model.clone()).or(defaults.model);
+    let model = harness
+        .as_ref()
+        .and_then(|h| h.model.clone())
+        .or(defaults.model);
     let harness_type = harness.as_ref().and_then(|h| h.harness_type.clone());
     let runner = worker.frontmatter.runner.clone().or(defaults.runner);
 

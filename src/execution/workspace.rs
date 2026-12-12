@@ -66,7 +66,12 @@ pub fn prepare(
     fs::write(&instructions, instructions_md(plan))
         .with_context(|| format!("cannot write {}", instructions.display()))?;
 
-    copy_skills(factory_root, &plan.worker_id, &plan.skills, &dir.join("skills"))?;
+    copy_skills(
+        factory_root,
+        &plan.worker_id,
+        &plan.skills,
+        &dir.join("skills"),
+    )?;
 
     Ok(Workspace {
         dir,
@@ -82,7 +87,12 @@ pub fn instructions_md(plan: &ExecutionPlan) -> String {
         plan.stage_id, plan.factory_name
     );
     for (i, ins) in plan.instructions.iter().enumerate() {
-        out.push_str(&format!("## {}. {}\n\n{}\n\n", i + 1, ins.source, ins.text.trim_end()));
+        out.push_str(&format!(
+            "## {}. {}\n\n{}\n\n",
+            i + 1,
+            ins.source,
+            ins.text.trim_end()
+        ));
     }
     out
 }
@@ -159,10 +169,16 @@ mod tests {
         let def = crate::definition::loader::load_factory(&root).unwrap();
         let plan = crate::definition::resolver::resolve(&def, "review").unwrap();
         let md = instructions_md(&plan);
-        assert!(md.contains("stage `review` of factory `acme-engineering`"), "{md}");
+        assert!(
+            md.contains("stage `review` of factory `acme-engineering`"),
+            "{md}"
+        );
         assert!(md.contains("workers/implement/worker.md (body)"), "{md}");
         assert!(md.contains("blueprint stage prompt (inline)"), "{md}");
         assert!(md.contains("You are the Implementation worker"), "{md}");
-        assert!(md.contains("Review the diff and run the test suite."), "{md}");
+        assert!(
+            md.contains("Review the diff and run the test suite."),
+            "{md}"
+        );
     }
 }
