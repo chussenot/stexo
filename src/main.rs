@@ -1,4 +1,4 @@
-//! stexo — a small CLI.
+//! stexo — a Rust execution adapter for Open Factory Spec stages.
 //!
 //! This file is the module tree and the dispatch, nothing else: a flat match
 //! on the subcommand into `cmd::*`, each of which owns exactly one command.
@@ -14,12 +14,14 @@ use crate::cli::{Cli, Command};
 
 mod cli;
 mod cmd;
+mod definition;
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match &cli.command {
         Command::Hello(a) => cmd::hello::run(a, cli.json),
         Command::Completion(a) => cmd::completion::run(a, cli.json),
+        Command::Resolve(a) => cmd::resolve::run(a, cli.json),
     };
     match result {
         Ok(code) => ExitCode::from(code),

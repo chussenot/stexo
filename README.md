@@ -1,11 +1,17 @@
 # stexo
 
-stexo is a small Rust CLI. This repository is scaffolded with the same harness
-as [pact](https://github.com/chussenot/pact) and
-[recount](https://github.com/chussenot/recount): mise for the toolchain and the
-companion tools, cocogitto for conventional commits and releases, mbx (mr
-boxington) as the cargo build cache, and GitHub Actions for CI and per-platform
-release binaries.
+stexo is a small Rust CLI: an execution adapter for
+[Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) stages.
+It takes one factory stage, resolves its worker configuration, prepares an
+execution workspace, invokes an agent, and returns a structured result that
+[recount](https://github.com/chussenot/recount) can read back. It does not pilot
+the whole factory; it executes one unit of work.
+
+This repository is scaffolded with the same harness as
+[pact](https://github.com/chussenot/pact) and recount: mise for the toolchain
+and the companion tools, cocogitto for conventional commits and releases, mbx
+(mr boxington) as the cargo build cache, and GitHub Actions for CI and
+per-platform release binaries.
 
 ## Tools
 
@@ -38,18 +44,18 @@ mise run check      # the full CI gate locally: fmt, clippy, test, line length, 
 See [docs/cli.md](docs/cli.md). Quick look:
 
 ```bash
+stexo resolve --factory . --stage implement   # OFS phase 1: plan, no agent
 stexo hello --name stexo
 stexo completion bash > "$HOME/.local/share/bash-completion/completions/stexo"
 ```
 
 ## Cutting a release
 
-Commits are conventional; `cog check` enforces it on pull requests. To
-release:
+Commits are conventional; `cog check` enforces it on pull requests. To release:
 
 ```bash
 cog bump --auto   # or --patch / --minor / --major
-git push origin master --tags
+git push origin main --tags
 ```
 
 The tag push triggers `.github/workflows/release.yml`, which checks the tag,

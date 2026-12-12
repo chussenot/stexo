@@ -1,0 +1,98 @@
+//! End-to-end tests for `stexo resolve` against the fixture factory.
+
+use std::process::Command;
+
+fn stexo() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_stexo"))
+}
+
+const FIXTURE: &str = "tests/fixtures/factory";
+
+#[test]
+fn resolve_stage_prints_readable_plan() {
+    let out = stexo()
+        .args(["resolve", "--factory", FIXTURE, "--stage", "triage"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let s = String::from_utf8(out.stdout).unwrap();
+    assert!(s.contains("no agent launched"), "plan says what it does: {s}");
+    assert!(s.contains("factory:    acme-engineering"), "{s}");
+    assert!(s.contains("stage:      triage"), "{s}");
+    assert!(s.contains("worker:     implement (role: implement)"), "{s}");
+    // The worker's own frontmatter model wins over workerDefaults.
+    assert!(s.contains("model claude-opus-4-6"), "{s}");
+    assert!(s.contains("runner:     linux-standard"), "{s}");
+    assert!(s.contains("acme-eng/storefront"), "{s}");
+    assert!(s.contains("stages/implement.md"), "{s}");
+    assert!(s.contains("workers/implement/worker.md (body)"), "{s}");
+    // Factory-wide and worker-scoped skills are both listed.
+    assert!(s.contains("repo-hygiene"), "{s}");
+    assert!(s.contains("pr-flow"), "{s}");
+}
+
+#[test]
+fn resolve_json_is_structured() {
+    let out = stexo()
+        .args(["resolve", "--factory", FIXTURE, "--stage", "review", "--json"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["factoryName"], "acme-engineering");
+    assert_eq!(v["schemaVersion"], "0.1");
+    assert_eq!(v["stageId"], "review");
+    assert_eq!(v["workerId"], "implement");
+    assert_eq!(v["workerRole"], "implement");
+    assert_eq!(v["harnessType"], "claude-code");
+    assert_eq!(v["model"], "claude-opus-4-6");
+    assert_eq!(v["runner"], "linux-standard");
+    assert_eq!(v["repositories"][0], "acme-eng/storefront");
+    let instructions = v["instructions"].as_array().unwrap();
+    assert!(instructions
+        .iter()
+        .any(|i| i["source"] == "blueprint stage prompt (inline)"));
+    let skills = v["skills"].as_array().unwrap();
+    assert!(skills.iter().any(|s| s == "repo-hygiene"));
+    assert!(skills.iter().any(|s| s == "pr-flow"));
+}
+
+#[test]
+fn resolve_unknown_stage_fails_with_reason() {
+    let out = stexo()
+        .args(["resolve", "--factory", FIXTURE, "--stage", "nope"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no stage"));
+}
+
+#[test]
+fn resolve_missing_factory_fails_with_reason() {
+    let out = stexo()
+        .args([
+            "resolve",
+            "--factory",
+            "tests/fixtures/does-not-exist",
+            "--stage",
+            "triage",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("factory.yaml"));
+}
+
+#[test]
+fn resolve_missing_prompt_file_fails_with_reason() {
+    let out = stexo()
+        .args(["resolve", "--factory", FIXTURE, "--stage", "broken"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("not found"));
+}

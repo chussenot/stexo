@@ -1,0 +1,62 @@
+//! `stexo resolve`: load a factory definition, resolve one stage, print the
+//! execution plan. Phase 1: no agent is launched.
+
+use std::path::Path;
+
+use anyhow::Result;
+
+use crate::cli::ResolveArgs;
+use crate::definition::{loader, resolver};
+use crate::definition::resolver::ExecutionPlan;
+
+pub fn run(args: &ResolveArgs, json: bool) -> Result<u8> {
+    let def = loader::load_factory(Path::new(&args.factory))?;
+    let plan = resolver::resolve(&def, &args.stage)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&plan)?);
+    } else {
+        print_plan(&plan);
+    }
+    Ok(crate::cmd::EXIT_OK)
+}
+
+fn print_plan(plan: &ExecutionPlan) {
+    println!("execution plan (resolve only, no agent launched)");
+    println!(
+        "  factory:    {} (schemaVersion {})",
+        plan.factory_name, plan.schema_version
+    );
+    println!("  stage:      {}", plan.stage_id);
+    let role = plan
+        .worker_role
+        .as_ref()
+        .map(|r| format!(" (role: {r})"))
+        .unwrap_or_default();
+    println!("  worker:     {}{}", plan.worker_id, role);
+    let harness = plan.harness_type.as_deref().unwrap_or("unspecified");
+    let model = plan
+        .model
+        .as_ref()
+        .map(|m| format!(", model {m}"))
+        .unwrap_or_default();
+    println!("  harness:    {harness}{model}");
+    if let Some(r) = &plan.runner {
+        println!("  runner:     {r}");
+    }
+    if !plan.repositories.is_empty() {
+        println!("  repositories: {}", plan.repositories.join(", "));
+    }
+    if !plan.secrets.is_empty() {
+        println!("  secrets:    {}", plan.secrets.join(", "));
+    }
+    println!("  instructions:");
+    for i in &plan.instructions {
+        println!("    - {} ({} lines)", i.source, i.lines);
+    }
+    if !plan.skills.is_empty() {
+        println!("  skills:     {}", plan.skills.join(", "));
+    }
+    if let Some(o) = &plan.stage_outputs {
+        println!("  stage outputs: {o}");
+    }
+}

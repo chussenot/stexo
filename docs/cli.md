@@ -27,3 +27,18 @@ stexo completion <SHELL>
 ```
 
 - `<SHELL>` — one of `bash`, `zsh`, `fish`, `elvish`, `powershell`
+
+### `stexo resolve`
+
+Resolve one Open Factory Spec blueprint stage into a readable execution plan:
+the worker, its merged harness/runner configuration, the instructions
+(worker body plus stage prompt), skills, repositories and secrets. Phase 1
+of the adapter: no agent is launched.
+
+```
+stexo resolve --factory <DIR> --stage <NAME> [--json]
+```
+
+- `--factory <DIR>` — directory containing `factory.yaml` (default: `.`)
+- `--stage <NAME>` — blueprint stage to resolve
+- `--json` — emit the plan as JSON instead of the human digest

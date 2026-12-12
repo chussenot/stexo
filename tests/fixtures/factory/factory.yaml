@@ -1,0 +1,33 @@
+schemaVersion: "0.1"
+name: acme-engineering
+description: Fixture factory for stexo resolve tests.
+
+repositories:
+  - owner: acme-eng
+    name: storefront
+  - owner: acme-eng
+    name: payments-api
+
+workerDefaults:
+  model: claude-sonnet-4-6
+  runner: linux-standard
+
+blueprint:
+  worker: foreman
+  start:
+    to: triage
+  stages:
+    triage:
+      worker: implement
+      inputs: The incoming request.
+      outputs: Scope classification and affected repositories.
+      prompt:
+        file: stages/implement.md
+    review:
+      worker: implement
+      outputs: Verdict and findings.
+      prompt: Review the diff and run the test suite.
+    broken:
+      worker: implement
+      prompt:
+        file: stages/does-not-exist.md
