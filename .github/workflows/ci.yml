@@ -111,4 +111,4 @@ jobs:
           git config user.name "ci-probe"
           git add ci-probe-logs.md
           git commit -m "ci: dump probe logs [skip ci]" || true
-          git push origin "HEAD:refs/heads/ci/phase2-checks" || echo "push failed"
+          git push origin "HEAD:refs/heads/ci-logs" || echo "push failed"
