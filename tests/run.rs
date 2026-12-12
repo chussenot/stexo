@@ -24,8 +24,8 @@ fn run_result(workspace: &Path) -> (String, serde_json::Value) {
     assert_eq!(entries.len(), 1, "one run dir under {}", runs.display());
     let run_dir = entries[0].path();
     let run_id = run_dir.file_name().unwrap().to_str().unwrap().to_string();
-    let result: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(run_dir.join("result.json")).unwrap()).unwrap();
+    let text = fs::read_to_string(run_dir.join("result.json")).unwrap();
+    let result: serde_json::Value = serde_json::from_str(&text).unwrap();
     (run_id, result)
 }
 
@@ -45,11 +45,7 @@ fn dry_run_prepares_workspace_and_prints_command() {
         .arg("--dry-run")
         .output()
         .unwrap();
-    assert!(
-        out.status.success(),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     let s = String::from_utf8(out.stdout).unwrap();
     assert!(s.contains("status:     dry-run"), "{s}");
     assert!(s.contains("--append-system-prompt-file"), "{s}");
@@ -66,20 +62,14 @@ fn dry_run_prepares_workspace_and_prints_command() {
     assert!(result["command"].as_str().unwrap().contains("--print"));
 
     let run_dir = ws.join("runs").join(&run_id);
-    let plan: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(run_dir.join("plan.json")).unwrap()).unwrap();
+    let text = fs::read_to_string(run_dir.join("plan.json")).unwrap();
+    let plan: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(plan["stageId"], "review");
     assert_eq!(plan["workerId"], "implement");
 
     let instructions = fs::read_to_string(run_dir.join("instructions.md")).unwrap();
-    assert!(
-        instructions.contains("You are the Implementation worker"),
-        "{instructions}"
-    );
-    assert!(
-        instructions.contains("Review the diff and run the test suite."),
-        "{instructions}"
-    );
+    assert!(instructions.contains("You are the Implementation worker"), "{instructions}");
+    assert!(instructions.contains("Review the diff and run the test suite."), "{instructions}");
     assert!(run_dir.join("skills/repo-hygiene/SKILL.md").is_file());
     assert!(run_dir.join("skills/pr-flow/SKILL.md").is_file());
     assert!(!run_dir.join("transcript.md").exists());
@@ -113,11 +103,7 @@ fn run_json_prints_the_result_with_repo_and_ref() {
         .arg("--json")
         .output()
         .unwrap();
-    assert!(
-        out.status.success(),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["status"], "dry-run");
     assert_eq!(v["stageId"], "review");
@@ -152,11 +138,7 @@ fn run_invokes_the_harness_and_records_the_transcript() {
         .env("STEXO_HARNESS_BIN", &fake)
         .output()
         .unwrap();
-    assert!(
-        out.status.success(),
-        "stderr: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     let s = String::from_utf8(out.stdout).unwrap();
     assert!(s.contains("status:     success"), "{s}");
 
@@ -196,20 +178,11 @@ fn run_reports_agent_failure() {
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
 
-    let (_run_id, result) = run_result(&ws);
+    let (run_id, result) = run_result(&ws);
     assert_eq!(result["status"], "failed");
     assert_eq!(result["exitCode"], 3);
-    let transcript = fs::read_to_string(
-        ws.join("runs")
-            .read_dir()
-            .unwrap()
-            .flatten()
-            .next()
-            .unwrap()
-            .path()
-            .join("transcript.md"),
-    )
-    .unwrap();
+    let transcript =
+        fs::read_to_string(ws.join("runs").join(&run_id).join("transcript.md")).unwrap();
     assert!(transcript.contains("boom"), "{transcript}");
 
     let _ = fs::remove_dir_all(&ws);

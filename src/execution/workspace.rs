@@ -29,8 +29,13 @@ pub struct Workspace {
 /// name. Second resolution is enough for a CLI run id: readable when sorted,
 /// unique between two stages started in the same second.
 pub fn run_id(stage: &str, now: DateTime<Utc>) -> String {
-    let safe: String = stage
-        .chars()
+    let safe = sanitize(stage);
+    format!("{}-{safe}", now.format("%Y%m%dT%H%M%SZ"))
+}
+
+/// Stage id -> safe directory name component.
+fn sanitize(s: &str) -> String {
+    s.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
                 c
@@ -38,8 +43,7 @@ pub fn run_id(stage: &str, now: DateTime<Utc>) -> String {
                 '_'
             }
         })
-        .collect();
-    format!("{}-{}", now.format("%Y%m%dT%H%M%SZ"), safe)
+        .collect()
 }
 
 /// Create `<base>/runs/<run_id>/` and write plan.json, instructions.md and the
@@ -62,12 +66,7 @@ pub fn prepare(
     fs::write(&instructions, instructions_md(plan))
         .with_context(|| format!("cannot write {}", instructions.display()))?;
 
-    copy_skills(
-        factory_root,
-        &plan.worker_id,
-        &plan.skills,
-        &dir.join("skills"),
-    )?;
+    copy_skills(factory_root, &plan.worker_id, &plan.skills, &dir.join("skills"))?;
 
     Ok(Workspace {
         dir,
@@ -83,12 +82,7 @@ pub fn instructions_md(plan: &ExecutionPlan) -> String {
         plan.stage_id, plan.factory_name
     );
     for (i, ins) in plan.instructions.iter().enumerate() {
-        out.push_str(&format!(
-            "## {}. {}\n\n{}\n\n",
-            i + 1,
-            ins.source,
-            ins.text.trim_end()
-        ));
+        out.push_str(&format!("## {}. {}\n\n{}\n\n", i + 1, ins.source, ins.text.trim_end()));
     }
     out
 }
@@ -123,9 +117,8 @@ pub fn copy_skills(
             fs::create_dir_all(parent)
                 .with_context(|| format!("cannot create {}", parent.display()))?;
         }
-        fs::copy(&src, &dest).with_context(|| {
-            format!("cannot copy {} to {}", src.display(), dest.display())
-        })?;
+        fs::copy(&src, &dest)
+            .with_context(|| format!("cannot copy {} to {}", src.display(), dest.display()))?;
         copied.push(name.clone());
     }
     Ok(copied)

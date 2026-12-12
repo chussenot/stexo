@@ -31,10 +31,7 @@ fn hello_prints_greeting() {
 
 #[test]
 fn hello_json_is_valid() {
-    let out = stexo()
-        .args(["hello", "--name", "stexo", "--json"])
-        .output()
-        .unwrap();
+    let out = stexo().args(["hello", "--name", "stexo", "--json"]).output().unwrap();
     assert!(out.status.success());
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["greeting"], "hello, stexo!");

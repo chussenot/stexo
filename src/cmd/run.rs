@@ -26,12 +26,7 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
     let ws = workspace::prepare(&def.root, &plan, &base, &run_id)?;
     let prompt = run_prompt(&plan, args);
 
-    let (status, exit_code, command, transcript): (
-        String,
-        Option<i32>,
-        Option<String>,
-        Option<String>,
-    ) = if args.dry_run {
+    let (status, exit_code, command, transcript) = if args.dry_run {
         let cmd = harness::build_command(&plan, &ws.dir, &prompt)?;
         ("dry-run".to_string(), None, Some(cmd.display()), None)
     } else {
@@ -86,8 +81,7 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
         .append(true)
         .open(&ledger)
         .with_context(|| format!("cannot append to {}", ledger.display()))?;
-    file.write_all(line.as_bytes())
-        .with_context(|| format!("cannot write {}", ledger.display()))?;
+    file.write_all(line.as_bytes()).with_context(|| format!("cannot write {}", ledger.display()))?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&result)?);
@@ -126,10 +120,7 @@ fn run_prompt(plan: &resolver::ExecutionPlan, args: &RunArgs) -> String {
 
 fn print_result(r: &RunResult) {
     println!("run {}", r.run_id);
-    println!(
-        "  factory:    {} (schemaVersion {})",
-        r.factory, r.schema_version
-    );
+    println!("  factory:    {} (schemaVersion {})", r.factory, r.schema_version);
     println!("  stage:      {} -> worker {}", r.stage_id, r.worker_id);
     if let Some(m) = &r.model {
         println!("  model:      {m}");

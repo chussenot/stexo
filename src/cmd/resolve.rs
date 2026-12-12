@@ -6,8 +6,8 @@ use std::path::Path;
 use anyhow::Result;
 
 use crate::cli::ResolveArgs;
-use crate::definition::{loader, resolver};
-use crate::definition::resolver::ExecutionPlan;
+use crate::definition::loader;
+use crate::definition::resolver::{self, ExecutionPlan};
 
 pub fn run(args: &ResolveArgs, json: bool) -> Result<u8> {
     let def = loader::load_factory(Path::new(&args.factory))?;
@@ -22,23 +22,12 @@ pub fn run(args: &ResolveArgs, json: bool) -> Result<u8> {
 
 fn print_plan(plan: &ExecutionPlan) {
     println!("execution plan (resolve only, no agent launched)");
-    println!(
-        "  factory:    {} (schemaVersion {})",
-        plan.factory_name, plan.schema_version
-    );
+    println!("  factory:    {} (schemaVersion {})", plan.factory_name, plan.schema_version);
     println!("  stage:      {}", plan.stage_id);
-    let role = plan
-        .worker_role
-        .as_ref()
-        .map(|r| format!(" (role: {r})"))
-        .unwrap_or_default();
+    let role = plan.worker_role.as_ref().map(|r| format!(" (role: {r})")).unwrap_or_default();
     println!("  worker:     {}{}", plan.worker_id, role);
     let harness = plan.harness_type.as_deref().unwrap_or("unspecified");
-    let model = plan
-        .model
-        .as_ref()
-        .map(|m| format!(", model {m}"))
-        .unwrap_or_default();
+    let model = plan.model.as_ref().map(|m| format!(", model {m}")).unwrap_or_default();
     println!("  harness:    {harness}{model}");
     if let Some(r) = &plan.runner {
         println!("  runner:     {r}");

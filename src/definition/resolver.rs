@@ -44,7 +44,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         .factory
         .blueprint
         .as_ref()
-        .ok_or_else(|| anyhow!("factory.yaml declares no blueprint; there is no stage to resolve"))?;
+        .ok_or_else(|| anyhow!("factory.yaml declares no blueprint; no stage to resolve"))?;
     let stage: &Stage = bp.stages.get(stage_id).ok_or_else(|| {
         anyhow!(
             "blueprint has no stage {stage_id:?} (declared: {})",
@@ -57,7 +57,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         .clone()
         .or_else(|| bp.worker.clone())
         .ok_or_else(|| {
-            anyhow!("stage {stage_id:?} names no worker and the blueprint has no default worker")
+            anyhow!("stage {stage_id:?} has no worker and no blueprint default worker")
         })?;
 
     let worker = loader::load_worker(&def.root, &worker_id)
@@ -66,10 +66,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
 
     // SPEC §4: worker frontmatter overrides workerDefaults.
     let harness = worker.frontmatter.harness.clone();
-    let model = harness
-        .as_ref()
-        .and_then(|h| h.model.clone())
-        .or(defaults.model);
+    let model = harness.as_ref().and_then(|h| h.model.clone()).or(defaults.model);
     let harness_type = harness.as_ref().and_then(|h| h.harness_type.clone());
     let runner = worker.frontmatter.runner.clone().or(defaults.runner);
 

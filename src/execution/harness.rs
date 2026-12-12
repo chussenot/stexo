@@ -109,10 +109,7 @@ mod tests {
         assert!(cmd.args.contains(&"--model".to_string()));
         assert!(cmd.args.contains(&"claude-opus-4-6".to_string()));
         assert!(cmd.args.contains(&"--append-system-prompt-file".to_string()));
-        assert!(cmd
-            .args
-            .iter()
-            .any(|a| a.ends_with("run-x/instructions.md")));
+        assert!(cmd.args.iter().any(|a| a.ends_with("run-x/instructions.md")));
         assert_eq!(cmd.args.last().unwrap(), "do it");
         assert!(cmd.display().contains("--print"), "{}", cmd.display());
     }
