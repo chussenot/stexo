@@ -6,8 +6,8 @@ use std::path::Path;
 use anyhow::Result;
 
 use crate::cli::ResolveArgs;
-use crate::definition::{loader, resolver};
-use crate::definition::resolver::ExecutionPlan;
+use crate::definition::loader;
+use crate::definition::resolver::{self, ExecutionPlan};
 
 pub fn run(args: &ResolveArgs, json: bool) -> Result<u8> {
     let def = loader::load_factory(Path::new(&args.factory))?;

@@ -20,7 +20,10 @@ fn resolve_stage_prints_readable_plan() {
         String::from_utf8_lossy(&out.stderr)
     );
     let s = String::from_utf8(out.stdout).unwrap();
-    assert!(s.contains("no agent launched"), "plan says what it does: {s}");
+    assert!(
+        s.contains("no agent launched"),
+        "plan says what it does: {s}"
+    );
     assert!(s.contains("factory:    acme-engineering"), "{s}");
     assert!(s.contains("stage:      triage"), "{s}");
     assert!(s.contains("worker:     implement (role: implement)"), "{s}");
@@ -38,7 +41,14 @@ fn resolve_stage_prints_readable_plan() {
 #[test]
 fn resolve_json_is_structured() {
     let out = stexo()
-        .args(["resolve", "--factory", FIXTURE, "--stage", "review", "--json"])
+        .args([
+            "resolve",
+            "--factory",
+            FIXTURE,
+            "--stage",
+            "review",
+            "--json",
+        ])
         .output()
         .unwrap();
     assert!(out.status.success());

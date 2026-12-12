@@ -117,10 +117,10 @@ pub struct FactoryDefinition {
 
 pub fn load_factory(root: &Path) -> Result<FactoryDefinition> {
     let path = root.join("factory.yaml");
-    let text = fs::read_to_string(&path)
-        .with_context(|| format!("cannot read {}", path.display()))?;
-    let factory: FactoryYaml = serde_yaml::from_str(&text)
-        .with_context(|| format!("cannot parse {}", path.display()))?;
+    let text =
+        fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?;
+    let factory: FactoryYaml =
+        serde_yaml::from_str(&text).with_context(|| format!("cannot parse {}", path.display()))?;
     Ok(FactoryDefinition {
         root: root.to_path_buf(),
         factory,

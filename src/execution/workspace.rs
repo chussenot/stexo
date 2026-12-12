@@ -29,8 +29,13 @@ pub struct Workspace {
 /// name. Second resolution is enough for a CLI run id: readable when sorted,
 /// unique between two stages started in the same second.
 pub fn run_id(stage: &str, now: DateTime<Utc>) -> String {
-    let safe: String = stage
-        .chars()
+    let safe = sanitize(stage);
+    format!("{}-{safe}", now.format("%Y%m%dT%H%M%SZ"))
+}
+
+/// Stage id -> safe directory name component.
+fn sanitize(s: &str) -> String {
+    s.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
                 c
@@ -38,8 +43,7 @@ pub fn run_id(stage: &str, now: DateTime<Utc>) -> String {
                 '_'
             }
         })
-        .collect();
-    format!("{}-{}", now.format("%Y%m%dT%H%M%SZ"), safe)
+        .collect()
 }
 
 /// Create `<base>/runs/<run_id>/` and write plan.json, instructions.md and the
@@ -123,9 +127,8 @@ pub fn copy_skills(
             fs::create_dir_all(parent)
                 .with_context(|| format!("cannot create {}", parent.display()))?;
         }
-        fs::copy(&src, &dest).with_context(|| {
-            format!("cannot copy {} to {}", src.display(), dest.display())
-        })?;
+        fs::copy(&src, &dest)
+            .with_context(|| format!("cannot copy {} to {}", src.display(), dest.display()))?;
         copied.push(name.clone());
     }
     Ok(copied)
@@ -166,10 +169,16 @@ mod tests {
         let def = crate::definition::loader::load_factory(&root).unwrap();
         let plan = crate::definition::resolver::resolve(&def, "review").unwrap();
         let md = instructions_md(&plan);
-        assert!(md.contains("stage `review` of factory `acme-engineering`"), "{md}");
+        assert!(
+            md.contains("stage `review` of factory `acme-engineering`"),
+            "{md}"
+        );
         assert!(md.contains("workers/implement/worker.md (body)"), "{md}");
         assert!(md.contains("blueprint stage prompt (inline)"), "{md}");
         assert!(md.contains("You are the Implementation worker"), "{md}");
-        assert!(md.contains("Review the diff and run the test suite."), "{md}");
+        assert!(
+            md.contains("Review the diff and run the test suite."),
+            "{md}"
+        );
     }
 }

@@ -44,7 +44,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         .factory
         .blueprint
         .as_ref()
-        .ok_or_else(|| anyhow!("factory.yaml declares no blueprint; there is no stage to resolve"))?;
+        .ok_or_else(|| anyhow!("factory.yaml declares no blueprint; no stage to resolve"))?;
     let stage: &Stage = bp.stages.get(stage_id).ok_or_else(|| {
         anyhow!(
             "blueprint has no stage {stage_id:?} (declared: {})",
@@ -57,7 +57,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         .clone()
         .or_else(|| bp.worker.clone())
         .ok_or_else(|| {
-            anyhow!("stage {stage_id:?} names no worker and the blueprint has no default worker")
+            anyhow!("stage {stage_id:?} has no worker and no blueprint default worker")
         })?;
 
     let worker = loader::load_worker(&def.root, &worker_id)
@@ -107,6 +107,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
     let mut secrets = defaults.secrets;
     secrets.sort();
     secrets.dedup();
+    let skills = loader::list_skills(&def.root, &worker_id);
 
     Ok(ExecutionPlan {
         factory_name: def.factory.name.clone(),
@@ -120,7 +121,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         repositories,
         secrets,
         instructions,
-        skills: loader::list_skills(&def.root, &worker_id),
+        skills,
         stage_inputs: stage.inputs.clone(),
         stage_outputs: stage.outputs.clone(),
     })
