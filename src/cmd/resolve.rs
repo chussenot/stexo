@@ -59,4 +59,10 @@ fn print_plan(plan: &ExecutionPlan) {
     if let Some(o) = &plan.stage_outputs {
         println!("  stage outputs: {o}");
     }
+    if !plan.unsupported.is_empty() {
+        println!("  unsupported (recorded, not executed):");
+        for u in &plan.unsupported {
+            println!("    - {u}");
+        }
+    }
 }

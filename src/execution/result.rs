@@ -14,6 +14,9 @@ use serde::Serialize;
 #[serde(rename_all = "camelCase")]
 pub struct RunResult {
     pub run_id: String,
+    /// 1 for the first attempt at a run id, 2, 3, ... when the id was taken.
+    /// `run_id` already carries the `-aN` suffix; this is the bare number.
+    pub attempt_id: u32,
     pub factory: String,
     pub schema_version: String,
     pub stage_id: String,
@@ -22,7 +25,11 @@ pub struct RunResult {
     pub harness_type: Option<String>,
     pub model: Option<String>,
     pub runner: Option<String>,
+    /// The target repository as requested on the command line. stexo does not
+    /// check out repositories, so this is recorded only; there is no
+    /// resolved commit to report.
     pub repo: Option<String>,
+    /// The git ref as requested; recorded only, never resolved to a commit.
     pub git_ref: Option<String>,
     /// "success", "failed" or "dry-run".
     pub status: String,

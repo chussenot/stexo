@@ -24,6 +24,7 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
         .map(PathBuf::from)
         .unwrap_or_else(|| def.root.join(".stexo"));
     let ws = workspace::prepare(&def.root, &plan, &base, &run_id)?;
+    let run_id = ws.run_id.clone();
     let prompt = run_prompt(&plan, args);
 
     let (status, exit_code, command, transcript) = if args.dry_run {
@@ -47,6 +48,7 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
     let finished = Utc::now();
     let result = RunResult {
         run_id: run_id.clone(),
+        attempt_id: ws.attempt,
         factory: plan.factory_name.clone(),
         schema_version: plan.schema_version.clone(),
         stage_id: plan.stage_id.clone(),
@@ -122,7 +124,7 @@ fn run_prompt(plan: &resolver::ExecutionPlan, args: &RunArgs) -> String {
 }
 
 fn print_result(r: &RunResult) {
-    println!("run {}", r.run_id);
+    println!("run {} (attempt {})", r.run_id, r.attempt_id);
     println!(
         "  factory:    {} (schemaVersion {})",
         r.factory, r.schema_version

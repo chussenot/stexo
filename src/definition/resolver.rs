@@ -2,13 +2,22 @@
 //!
 //! No agent is launched here: resolution only reads the definition tree.
 //! Inheritance follows SPEC §4: the worker's own frontmatter wins over the
-//! factory's `workerDefaults`.
+//! factory's `workerDefaults`, and `model` is shorthand for the runtime's
+//! default harness (stexo's default harness is claude-code).
+//!
+//! Constructs stexo cannot honor are never silently ignored: execution-
+//! changing ones (gates, nested scopes) fail here, everything else is
+//! recorded in the plan's `unsupported` list.
 
 use anyhow::{anyhow, Context, Result};
 use serde::Serialize;
 
 use super::loader::{self, FactoryDefinition, Prompt, Stage};
 use super::validation;
+
+/// The harness selected when only a `model` is given (SPEC §4: `model` is
+/// shorthand for the runtime's default agent harness).
+pub const DEFAULT_HARNESS: &str = "claude-code";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +36,9 @@ pub struct ExecutionPlan {
     pub skills: Vec<String>,
     pub stage_inputs: Option<String>,
     pub stage_outputs: Option<String>,
+    /// OFS constructs present in the definition that stexo records but does
+    /// not execute. Empty means nothing was ignored.
+    pub unsupported: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -52,6 +64,69 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         )
     })?;
 
+    // Execution-changing constructs fail explicitly; the rest are recorded.
+    if stage.gates.is_some() {
+        return Err(anyhow!(
+            "stage {stage_id:?} declares gates: human-in-the-loop pauses are not \
+             executed by stexo"
+        ));
+    }
+    if stage.start.is_some() || stage.stages.is_some() {
+        return Err(anyhow!(
+            "stage {stage_id:?} is a nested blueprint scope: stexo resolves leaf stages only"
+        ));
+    }
+    let mut unsupported: Vec<String> = Vec::new();
+    if bp.start.is_some() {
+        unsupported.push(
+            "blueprint.start: the workflow entry point; stexo resolves one stage directly"
+                .to_string(),
+        );
+    }
+    if stage.to.is_some() {
+        unsupported.push(format!(
+            "stage `{stage_id}`.to: workflow transitions are orchestration, outside stexo's scope"
+        ));
+    }
+    let f = &def.factory;
+    if f.mcp_servers.is_some() {
+        unsupported.push("factory.yaml mcpServers: not passed to the harness".to_string());
+    }
+    if f.network_policy.is_some() {
+        unsupported.push("factory.yaml networkPolicy: not enforced by stexo".to_string());
+    }
+    if f.integrations.is_some() {
+        unsupported
+            .push("factory.yaml integrations: managed by the runtime, not stexo".to_string());
+    }
+    if f.cloud_providers.is_some() {
+        unsupported
+            .push("factory.yaml cloudProviders: managed by the runtime, not stexo".to_string());
+    }
+    if f.scorer_defaults.is_some() {
+        unsupported
+            .push("factory.yaml scorerDefaults: scorers are outside stexo's scope".to_string());
+    }
+    if f.code_forges.is_some() {
+        unsupported
+            .push("factory.yaml codeForges: repositories are recorded as owner/name".to_string());
+    }
+    if f.secrets.is_some() {
+        unsupported.push(
+            "factory.yaml secrets: secret values are runtime-managed; only the worker-selected \
+             names are recorded"
+                .to_string(),
+        );
+    }
+    let repos = f.repositories.clone().unwrap_or_default();
+    if repos.iter().any(|r| r.code_forge.is_some()) {
+        unsupported.push("repositories[].codeForge: recorded as owner/name only".to_string());
+    }
+    if repos.iter().any(|r| r.deferred == Some(true)) {
+        unsupported
+            .push("repositories[].deferred: stexo does not check out repositories".to_string());
+    }
+
     let worker_id = stage
         .worker
         .clone()
@@ -59,19 +134,77 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         .ok_or_else(|| {
             anyhow!("stage {stage_id:?} has no worker and no blueprint default worker")
         })?;
-
+    loader::validate_name(&worker_id)?;
     let worker = loader::load_worker(&def.root, &worker_id)
         .with_context(|| format!("stage {stage_id:?} resolves to worker {worker_id:?}"))?;
     let defaults = def.factory.worker_defaults.clone().unwrap_or_default();
 
     // SPEC §4: worker frontmatter overrides workerDefaults.
-    let harness = worker.frontmatter.harness.clone();
-    let model = harness
+    let w_harness = worker.frontmatter.harness.clone();
+    let d_harness = defaults.harness.clone();
+    let model = worker
+        .frontmatter
+        .model
+        .clone()
+        .or_else(|| w_harness.as_ref().and_then(|h| h.model.clone()))
+        .or_else(|| d_harness.as_ref().and_then(|h| h.model.clone()))
+        .or_else(|| defaults.model.clone());
+    let harness_type = w_harness
         .as_ref()
-        .and_then(|h| h.model.clone())
-        .or(defaults.model);
-    let harness_type = harness.as_ref().and_then(|h| h.harness_type.clone());
+        .and_then(|h| h.harness_type.clone())
+        .or_else(|| d_harness.as_ref().and_then(|h| h.harness_type.clone()))
+        .or_else(|| model.as_ref().map(|_| DEFAULT_HARNESS.to_string()))
+        .ok_or_else(|| {
+            anyhow!("no harness: workerDefaults must declare model or harness (SPEC §4)")
+        })?;
+    if let Some(h) = &w_harness {
+        if h.reasoning_level.is_some() {
+            unsupported.push(format!(
+                "workers/{worker_id}/worker.md harness.reasoningLevel: not passed to {DEFAULT_HARNESS}"
+            ));
+        }
+        if h.auth.is_some() {
+            unsupported.push(format!(
+                "workers/{worker_id}/worker.md harness.auth: authentication is runtime-managed"
+            ));
+        }
+    }
+    if worker.frontmatter.mcp_servers.is_some() {
+        unsupported.push(format!(
+            "workers/{worker_id}/worker.md mcpServers: not passed to the harness"
+        ));
+    }
+    if worker.frontmatter.required_repos.is_some() {
+        unsupported.push(format!(
+            "workers/{worker_id}/worker.md requiredRepos: stexo does not check out repositories; \
+             the target repo is recorded only"
+        ));
+    }
+    if worker.frontmatter.network_policy.is_some() {
+        unsupported.push(format!(
+            "workers/{worker_id}/worker.md networkPolicy: not enforced by stexo"
+        ));
+    }
+    if worker.frontmatter.spawnable_by.is_some() {
+        unsupported.push(format!(
+            "workers/{worker_id}/worker.md spawnableBy: child-run spawning is outside stexo's scope"
+        ));
+    }
+    if defaults.mcp_servers.is_some() {
+        unsupported
+            .push("factory.yaml workerDefaults.mcpServers: not passed to the harness".to_string());
+    }
+
     let runner = worker.frontmatter.runner.clone().or(defaults.runner);
+    // SPEC §4: lists replace, they do not merge; a worker's own secrets
+    // list replaces the inherited one.
+    let mut secrets = worker
+        .frontmatter
+        .secrets
+        .clone()
+        .unwrap_or(defaults.secrets);
+    secrets.sort();
+    secrets.dedup();
 
     let mut instructions = vec![Instruction {
         source: format!("workers/{worker_id}/worker.md (body)"),
@@ -86,7 +219,8 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
                 text: text.clone(),
             }),
             Prompt::File { file } => {
-                let path = def.root.join(file);
+                let path = loader::safe_join(&def.root, file)
+                    .with_context(|| format!("stage prompt file {file:?} of stage {stage_id:?}"))?;
                 let text = std::fs::read_to_string(&path)
                     .with_context(|| format!("stage prompt file {} not found", path.display()))?;
                 instructions.push(Instruction {
@@ -98,16 +232,11 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         }
     }
 
-    let repositories = def
-        .factory
-        .repositories
+    let repositories = repos
         .iter()
         .map(|r| format!("{}/{}", r.owner, r.name))
         .collect();
-    let mut secrets = defaults.secrets;
-    secrets.sort();
-    secrets.dedup();
-    let skills = loader::list_skills(&def.root, &worker_id);
+    let skills = loader::list_skills(&def.root, &worker_id)?;
 
     Ok(ExecutionPlan {
         factory_name: def.factory.name.clone(),
@@ -115,7 +244,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         stage_id: stage_id.to_string(),
         worker_role: worker.frontmatter.worker_role,
         worker_id,
-        harness_type,
+        harness_type: Some(harness_type),
         model,
         runner,
         repositories,
@@ -124,5 +253,6 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         skills,
         stage_inputs: stage.inputs.clone(),
         stage_outputs: stage.outputs.clone(),
+        unsupported,
     })
 }

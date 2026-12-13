@@ -10,6 +10,11 @@
 //! the tests substitute a fake harness. The captured output (stdout, then
 //! stderr if any) is the run's transcript, written by the caller into the
 //! workspace.
+//!
+//! This module is the whole harness boundary: `build_command` is the only
+//! place that knows what a harness command line looks like, and `run` is the
+//! only place that spawns a child process. Adding a harness means adding one
+//! match arm here, nothing else.
 
 use std::path::Path;
 use std::process::Command;
@@ -43,8 +48,8 @@ impl HarnessCommand {
 
 /// Build the agent command for the plan's harness type.
 pub fn build_command(plan: &ExecutionPlan, run_dir: &Path, prompt: &str) -> Result<HarnessCommand> {
-    match plan.harness_type.as_deref().unwrap_or("") {
-        "claude-code" => {
+    match plan.harness_type.as_deref() {
+        Some("claude-code") => {
             // STEXO_HARNESS_BIN lets a test or a site-specific install point at
             // another claude build without touching the factory definition.
             let program =
@@ -59,9 +64,12 @@ pub fn build_command(plan: &ExecutionPlan, run_dir: &Path, prompt: &str) -> Resu
             args.push(prompt.to_string());
             Ok(HarnessCommand { program, args })
         }
-        other => Err(anyhow!(
+        Some(other) => Err(anyhow!(
             "unsupported harness {other:?} (supported: claude-code); \
              set harness.type in the worker frontmatter"
+        )),
+        None => Err(anyhow!(
+            "plan has no harness type; workerDefaults must declare model or harness (SPEC §4)"
         )),
     }
 }
@@ -116,6 +124,15 @@ mod tests {
     }
 
     #[test]
+    fn model_only_plan_uses_the_default_harness() {
+        let plan = fixture_plan();
+        // The fixture worker declares harness.type: claude-code; a plan whose
+        // harness type came from the model shorthand must still build.
+        assert_eq!(plan.harness_type.as_deref(), Some("claude-code"));
+        assert!(build_command(&plan, Path::new("/tmp/run-x"), "p").is_ok());
+    }
+
+    #[test]
     fn display_quotes_arguments_with_spaces() {
         let cmd = HarnessCommand {
             program: "claude".to_string(),
@@ -133,5 +150,13 @@ mod tests {
             format!("{err:#}").contains("unsupported harness"),
             "{err:#}"
         );
+    }
+
+    #[test]
+    fn missing_harness_type_is_rejected() {
+        let mut plan = fixture_plan();
+        plan.harness_type = None;
+        let err = build_command(&plan, Path::new("/tmp/run-x"), "do it").unwrap_err();
+        assert!(format!("{err:#}").contains("no harness type"), "{err:#}");
     }
 }

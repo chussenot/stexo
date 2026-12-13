@@ -36,6 +36,8 @@ fn resolve_stage_prints_readable_plan() {
     // Factory-wide and worker-scoped skills are both listed.
     assert!(s.contains("repo-hygiene"), "{s}");
     assert!(s.contains("pr-flow"), "{s}");
+    // The workflow entry point is recorded as unsupported, not executed.
+    assert!(s.contains("blueprint.start"), "{s}");
 }
 
 #[test]
@@ -69,6 +71,14 @@ fn resolve_json_is_structured() {
     let skills = v["skills"].as_array().unwrap();
     assert!(skills.iter().any(|s| s == "repo-hygiene"));
     assert!(skills.iter().any(|s| s == "pr-flow"));
+    // Constructs stexo does not execute are recorded, not dropped.
+    let unsupported = v["unsupported"].as_array().unwrap();
+    assert!(
+        unsupported
+            .iter()
+            .any(|u| u.as_str().unwrap().contains("blueprint.start")),
+        "{unsupported:?}"
+    );
 }
 
 #[test]
@@ -105,4 +115,66 @@ fn resolve_missing_prompt_file_fails_with_reason() {
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("not found"));
+}
+
+#[test]
+fn resolve_gated_stage_fails_explicitly() {
+    let out = stexo()
+        .args(["resolve", "--factory", FIXTURE, "--stage", "gated"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("gates"),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn resolve_nested_scope_fails_explicitly() {
+    let out = stexo()
+        .args(["resolve", "--factory", FIXTURE, "--stage", "loop"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("nested"),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn resolve_prompt_file_escaping_the_root_fails() {
+    let out = stexo()
+        .args(["resolve", "--factory", FIXTURE, "--stage", "escape"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("escapes the factory root"),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn resolve_factory_with_unknown_key_fails() {
+    let out = stexo()
+        .args([
+            "resolve",
+            "--factory",
+            "tests/fixtures/bad-factory",
+            "--stage",
+            "anything",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("unknown key"),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }

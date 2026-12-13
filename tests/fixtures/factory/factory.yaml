@@ -31,3 +31,24 @@ blueprint:
       worker: implement
       prompt:
         file: stages/does-not-exist.md
+    gated:
+      worker: implement
+      prompt: Do it.
+      gates:
+        signoff:
+          prompt: Approve?
+          outputs: "'yes' or 'no'"
+      to: end
+    loop:
+      worker: implement
+      start:
+        to: inner
+      stages:
+        inner:
+          worker: implement
+          prompt: inner
+          to: end
+    escape:
+      worker: implement
+      prompt:
+        file: ../outside.md
