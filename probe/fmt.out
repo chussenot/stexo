@@ -1,0 +1,37 @@
+Diff in /home/runner/work/stexo/stexo/src/execution/harness.rs:86:
+ pub enum HarnessOutcome {
+     /// The process exited on its own. `code` is None when it died on a
+     /// signal. `transcript` is stdout, then stderr if any.
+-    Exited { code: Option<i32>, transcript: String },
++    Exited {
++        code: Option<i32>,
++        transcript: String,
++    },
+     /// The timeout elapsed first: the child was killed, and `transcript`
+     /// holds whatever it had printed until then.
+     TimedOut { transcript: String },
+Diff in /home/runner/work/stexo/stexo/src/execution/harness.rs:237:
+     fn run_exits_with_code_and_transcript() {
+         let cmd = HarnessCommand {
+             program: "sh".to_string(),
+-            args: vec!["-c".to_string(), "echo out; echo err >&2; exit 3".to_string()],
++            args: vec![
++                "-c".to_string(),
++                "echo out; echo err >&2; exit 3".to_string(),
++            ],
+         };
+         match run(&cmd, Path::new("/tmp"), None).unwrap() {
+             HarnessOutcome::Exited { code, transcript } => {
+Diff in /home/runner/work/stexo/stexo/src/execution/harness.rs:254:
+     fn run_times_out_and_kills_the_child() {
+         let cmd = HarnessCommand {
+             program: "sh".to_string(),
+-            args: vec!["-c".to_string(), "echo started; sleep 30; echo done".to_string()],
++            args: vec![
++                "-c".to_string(),
++                "echo started; sleep 30; echo done".to_string(),
++            ],
+         };
+         let t0 = Instant::now();
+         let outcome = run(&cmd, Path::new("/tmp"), Some(Duration::from_secs(1))).unwrap();
+exit=1
