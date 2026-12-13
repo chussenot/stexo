@@ -38,10 +38,9 @@ pub fn run(args: &ShowArgs, json: bool) -> Result<u8> {
             if line.trim().is_empty() {
                 continue;
             }
-            events.push(
-                serde_json::from_str(line)
-                    .with_context(|| format!("cannot parse an event line of {}", events_path.display()))?,
-            );
+            events.push(serde_json::from_str(line).with_context(|| {
+                format!("cannot parse an event line of {}", events_path.display())
+            })?);
         }
     }
 

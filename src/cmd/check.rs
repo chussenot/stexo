@@ -46,8 +46,9 @@ pub fn run(args: &CheckArgs, json: bool) -> Result<u8> {
                 if st.gates.is_some() {
                     unsupported.push(format!("stage {name}: gates are not executed by stexo"));
                 } else if st.start.is_some() || st.stages.is_some() {
-                    unsupported
-                        .push(format!("stage {name}: nested scopes are not resolved by stexo"));
+                    unsupported.push(format!(
+                        "stage {name}: nested scopes are not resolved by stexo"
+                    ));
                 }
             }
         }
