@@ -52,6 +52,12 @@ stexo hello --name stexo
 stexo completion bash > "$HOME/.local/share/bash-completion/completions/stexo"
 ```
 
+## Evidence
+
+Every run leaves a recount-readable workspace and an append-only event
+ledger; `result.json` is a versioned contract, never LLM-produced. See
+[docs/evidence.md](docs/evidence.md).
+
 ## Cutting a release
 
 Commits are conventional; `cog check` enforces it on pull requests. To release:
