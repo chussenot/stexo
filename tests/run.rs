@@ -72,7 +72,7 @@ fn dry_run_prepares_workspace_and_prints_command() {
     let plan: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(plan["stageId"], "review");
     assert_eq!(plan["workerId"], "implement");
-    assert!(plan["unsupported"].as_array().unwrap().len() >= 1);
+    assert!(!plan["unsupported"].as_array().unwrap().is_empty());
 
     let instructions = fs::read_to_string(run_dir.join("instructions.md")).unwrap();
     assert!(

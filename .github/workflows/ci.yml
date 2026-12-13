@@ -114,3 +114,11 @@ jobs:
           git add -A
           git commit -m "ci: gate output [skip ci]" || true
           git push origin HEAD:ci-logs
+      - name: Apply rustfmt and push back to the PR branch
+        run: |
+          cargo fmt
+          git config user.email "ci@stexo.local"
+          git config user.name "stexo-ci"
+          git add -A
+          git commit -m "style: apply cargo fmt" || true
+          git push origin HEAD:feat/p0-resolve-safety

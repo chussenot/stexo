@@ -54,7 +54,7 @@ pub struct FactoryYaml {
     pub blueprint: Option<Blueprint>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Clone)]
 pub struct Repository {
     pub owner: String,
     pub name: String,
@@ -185,6 +185,7 @@ pub struct Harness {
 
 /// The root of a factory definition on disk. `root` is canonicalized at
 /// load time so `safe_join` results can be trusted.
+#[derive(Debug)]
 pub struct FactoryDefinition {
     pub root: PathBuf,
     pub factory: FactoryYaml,
