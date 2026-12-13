@@ -117,3 +117,5 @@ jobs:
           git add -A
           git commit -m "ci: dump logs for run $RUN_ID [skip ci]" || true
           git push origin HEAD:ci-logs
+
+# retrigger
