@@ -4,6 +4,7 @@
 //! blueprint stage into an execution plan, launching nothing. Turning that
 //! plan into a run is `crate::execution`, phase 2.
 
+pub mod digest;
 pub mod loader;
 pub mod resolver;
 pub mod validation;

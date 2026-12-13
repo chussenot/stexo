@@ -69,8 +69,18 @@ fn resolve_json_is_structured() {
         .iter()
         .any(|i| i["source"] == "blueprint stage prompt (inline)"));
     let skills = v["skills"].as_array().unwrap();
-    assert!(skills.iter().any(|s| s == "repo-hygiene"));
-    assert!(skills.iter().any(|s| s == "pr-flow"));
+    let names: Vec<&str> = skills.iter().map(|s| s["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&"repo-hygiene"));
+    assert!(names.contains(&"pr-flow"));
+    let pr_flow = skills.iter().find(|s| s["name"] == "pr-flow").unwrap();
+    assert_eq!(pr_flow["precedence"], "worker");
+    assert_eq!(pr_flow["sha256"].as_str().unwrap().len(), 64);
+    let hygiene = skills.iter().find(|s| s["name"] == "repo-hygiene").unwrap();
+    assert_eq!(hygiene["precedence"], "factory");
+    // Contract v1: versioned plan with digests.
+    assert_eq!(v["contractVersion"], 1);
+    assert_eq!(v["factorySha256"].as_str().unwrap().len(), 64);
+    assert_eq!(v["instructions"][0]["sha256"].as_str().unwrap().len(), 64);
     // Constructs stexo does not execute are recorded, not dropped.
     let unsupported = v["unsupported"].as_array().unwrap();
     assert!(

@@ -28,6 +28,10 @@ serde_yaml = "0.9"
 # Renders run ids and the startedAt/finishedAt timestamps of `stexo run`
 # results in UTC, instead of hand-rolling a civil-calendar conversion.
 chrono = "0.4"
+# sha256 digests of the factory, plan, instructions, skills and artifacts
+# recorded in the run workspace: the evidence contract hashes everything
+# stexo acted on (tamper-evident, not tamper-proof).
+sha2 = "0.10"
 
 [profile.release]
 debug = 1

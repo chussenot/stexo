@@ -166,6 +166,7 @@ mod tests {
         let factory: FactoryYaml = serde_yaml::from_str(yaml).unwrap();
         FactoryDefinition {
             root: PathBuf::from("."),
+            factory_sha256: String::new(),
             factory,
         }
     }
