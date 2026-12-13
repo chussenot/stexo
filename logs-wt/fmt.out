@@ -1,0 +1,27 @@
+Diff in /home/runner/work/stexo/stexo/src/cmd/check.rs:46:
+                 if st.gates.is_some() {
+                     unsupported.push(format!("stage {name}: gates are not executed by stexo"));
+                 } else if st.start.is_some() || st.stages.is_some() {
+-                    unsupported
+-                        .push(format!("stage {name}: nested scopes are not resolved by stexo"));
++                    unsupported.push(format!(
++                        "stage {name}: nested scopes are not resolved by stexo"
++                    ));
+                 }
+             }
+         }
+Diff in /home/runner/work/stexo/stexo/src/cmd/show.rs:38:
+             if line.trim().is_empty() {
+                 continue;
+             }
+-            events.push(
+-                serde_json::from_str(line)
+-                    .with_context(|| format!("cannot parse an event line of {}", events_path.display()))?,
+-            );
++            events.push(serde_json::from_str(line).with_context(|| {
++                format!("cannot parse an event line of {}", events_path.display())
++            })?);
+         }
+     }
+ 
+exit=1

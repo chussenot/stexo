@@ -1,4 +1,4 @@
 commands and flags
 links and anchors
 docs: the CLI reference matches the binary, and every link resolves
-docs exit=0
+exit=0
