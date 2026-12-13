@@ -74,7 +74,9 @@ fn resolve_json_is_structured() {
     // Constructs stexo does not execute are recorded, not dropped.
     let unsupported = v["unsupported"].as_array().unwrap();
     assert!(
-        unsupported.iter().any(|u| u.as_str().unwrap().contains("blueprint.start")),
+        unsupported
+            .iter()
+            .any(|u| u.as_str().unwrap().contains("blueprint.start")),
         "{unsupported:?}"
     );
 }

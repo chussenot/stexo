@@ -139,8 +139,7 @@ pub fn copy_skills(
             factory_root,
             &format!("workers/{worker}/skills/{name}/SKILL.md"),
         )?;
-        let factory_skill =
-            loader::safe_join(factory_root, &format!("skills/{name}/SKILL.md"))?;
+        let factory_skill = loader::safe_join(factory_root, &format!("skills/{name}/SKILL.md"))?;
         let src = if worker_skill.is_file() {
             worker_skill
         } else if factory_skill.is_file() {

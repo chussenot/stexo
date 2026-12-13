@@ -96,14 +96,16 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         unsupported.push("factory.yaml networkPolicy: not enforced by stexo".to_string());
     }
     if f.integrations.is_some() {
-        unsupported.push("factory.yaml integrations: managed by the runtime, not stexo".to_string());
+        unsupported
+            .push("factory.yaml integrations: managed by the runtime, not stexo".to_string());
     }
     if f.cloud_providers.is_some() {
         unsupported
             .push("factory.yaml cloudProviders: managed by the runtime, not stexo".to_string());
     }
     if f.scorer_defaults.is_some() {
-        unsupported.push("factory.yaml scorerDefaults: scorers are outside stexo's scope".to_string());
+        unsupported
+            .push("factory.yaml scorerDefaults: scorers are outside stexo's scope".to_string());
     }
     if f.code_forges.is_some() {
         unsupported
@@ -121,7 +123,8 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         unsupported.push("repositories[].codeForge: recorded as owner/name only".to_string());
     }
     if repos.iter().any(|r| r.deferred == Some(true)) {
-        unsupported.push("repositories[].deferred: stexo does not check out repositories".to_string());
+        unsupported
+            .push("repositories[].deferred: stexo does not check out repositories".to_string());
     }
 
     let worker_id = stage
@@ -167,7 +170,9 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         }
     }
     if worker.frontmatter.mcp_servers.is_some() {
-        unsupported.push(format!("workers/{worker_id}/worker.md mcpServers: not passed to the harness"));
+        unsupported.push(format!(
+            "workers/{worker_id}/worker.md mcpServers: not passed to the harness"
+        ));
     }
     if worker.frontmatter.required_repos.is_some() {
         unsupported.push(format!(
@@ -186,7 +191,8 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         ));
     }
     if defaults.mcp_servers.is_some() {
-        unsupported.push("factory.yaml workerDefaults.mcpServers: not passed to the harness".to_string());
+        unsupported
+            .push("factory.yaml workerDefaults.mcpServers: not passed to the harness".to_string());
     }
 
     let runner = worker.frontmatter.runner.clone().or(defaults.runner);
@@ -213,9 +219,8 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
                 text: text.clone(),
             }),
             Prompt::File { file } => {
-                let path = loader::safe_join(&def.root, file).with_context(|| {
-                    format!("stage prompt file {file:?} of stage {stage_id:?}")
-                })?;
+                let path = loader::safe_join(&def.root, file)
+                    .with_context(|| format!("stage prompt file {file:?} of stage {stage_id:?}"))?;
                 let text = std::fs::read_to_string(&path)
                     .with_context(|| format!("stage prompt file {} not found", path.display()))?;
                 instructions.push(Instruction {

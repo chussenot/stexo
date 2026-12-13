@@ -22,7 +22,13 @@ pub const RESERVED_STAGE_NAMES: [&str; 3] = ["start", "end", "foreman"];
 
 /// workerRole values allowed by the worker schema (SPEC §5.2).
 pub const WORKER_ROLES: [&str; 7] = [
-    "foreman", "triage", "spec", "implement", "review", "verify", "custom",
+    "foreman",
+    "triage",
+    "spec",
+    "implement",
+    "review",
+    "verify",
+    "custom",
 ];
 
 pub fn validate_factory(def: &FactoryDefinition) -> Result<()> {
@@ -164,7 +170,8 @@ mod tests {
         }
     }
 
-    const OK: &str = "schemaVersion: \"0.1\"\nname: x\nrepositories: []\nworkerDefaults:\n  model: m\n";
+    const OK: &str =
+        "schemaVersion: \"0.1\"\nname: x\nrepositories: []\nworkerDefaults:\n  model: m\n";
 
     #[test]
     fn rejects_unknown_schema_version() {
@@ -199,9 +206,15 @@ mod tests {
 
     #[test]
     fn worker_defaults_model_xor_harness() {
-        let both = OK.replace("  model: m\n", "  model: m\n  harness:\n    type: claude-code\n    model: m\n");
+        let both = OK.replace(
+            "  model: m\n",
+            "  model: m\n  harness:\n    type: claude-code\n    model: m\n",
+        );
         assert!(validate_manifest(&def(&both)).is_err());
-        let harness_only = OK.replace("  model: m\n", "  harness:\n    type: claude-code\n    model: m\n");
+        let harness_only = OK.replace(
+            "  model: m\n",
+            "  harness:\n    type: claude-code\n    model: m\n",
+        );
         assert!(validate_manifest(&def(&harness_only)).is_ok());
     }
 

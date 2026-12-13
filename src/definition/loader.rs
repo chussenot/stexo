@@ -192,9 +192,12 @@ pub struct FactoryDefinition {
 }
 
 pub fn load_factory(root: &Path) -> Result<FactoryDefinition> {
-    let root = root
-        .canonicalize()
-        .with_context(|| format!("cannot resolve factory root {}", root.display()))?;
+    let root = root.canonicalize().with_context(|| {
+        format!(
+            "cannot resolve factory root {} (expected a directory containing factory.yaml)",
+            root.display()
+        )
+    })?;
     let path = root.join("factory.yaml");
     let text =
         fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?;
@@ -233,7 +236,11 @@ pub fn load_worker(root: &Path, name: &str) -> Result<WorkerFile> {
     let (fm, instructions) = split_frontmatter(&text)
         .with_context(|| format!("{} is not a worker file", path.display()))?;
     if let Some(m) = fm.as_mapping() {
-        check_keys(m, WORKER_KEYS, &format!("workers/{name}/worker.md frontmatter"))?;
+        check_keys(
+            m,
+            WORKER_KEYS,
+            &format!("workers/{name}/worker.md frontmatter"),
+        )?;
     }
     let frontmatter: WorkerFrontmatter = serde_yaml::from_value(fm)
         .with_context(|| format!("cannot parse frontmatter of {}", path.display()))?;
@@ -294,7 +301,10 @@ pub fn list_skills(root: &Path, worker: &str) -> Result<Vec<String>> {
     validate_name(worker)?;
     let mut names: Vec<String> = Vec::new();
     collect_skills(&safe_join(root, "skills")?, &mut names)?;
-    collect_skills(&safe_join(root, &format!("workers/{worker}/skills"))?, &mut names)?;
+    collect_skills(
+        &safe_join(root, &format!("workers/{worker}/skills"))?,
+        &mut names,
+    )?;
     names.sort();
     Ok(names)
 }
@@ -306,8 +316,8 @@ fn collect_skills(dir: &Path, names: &mut Vec<String>) -> Result<()> {
     };
     for e in rd.flatten() {
         let p = e.path();
-        let md = fs::symlink_metadata(&p)
-            .with_context(|| format!("cannot stat {}", p.display()))?;
+        let md =
+            fs::symlink_metadata(&p).with_context(|| format!("cannot stat {}", p.display()))?;
         if md.file_type().is_symlink() {
             bail!(
                 "{} is a symlink; a factory tree must not cross symlinks (SPEC §2)",
@@ -397,7 +407,11 @@ fn check_factory_keys(raw: &serde_yaml::Value) -> Result<()> {
     if let Some(repos) = raw.get("repositories").and_then(|v| v.as_sequence()) {
         for (i, r) in repos.iter().enumerate() {
             if let Some(m) = r.as_mapping() {
-                check_keys(m, REPOSITORY_KEYS, &format!("factory.yaml repositories[{i}]"))?;
+                check_keys(
+                    m,
+                    REPOSITORY_KEYS,
+                    &format!("factory.yaml repositories[{i}]"),
+                )?;
             }
         }
     }
@@ -446,7 +460,10 @@ mod tests {
     fn duplicate_yaml_keys_are_rejected() {
         let r: Result<FactoryYaml, _> =
             serde_yaml::from_str("schemaVersion: \"0.1\"\nschemaVersion: \"0.2\"\nname: x\n");
-        assert!(r.is_err(), "SPEC §3: duplicate mapping keys MUST be rejected");
+        assert!(
+            r.is_err(),
+            "SPEC §3: duplicate mapping keys MUST be rejected"
+        );
     }
 
     #[test]
@@ -466,8 +483,7 @@ mod tests {
 
     #[test]
     fn load_factory_allows_x_extension_keys() {
-        let dir =
-            std::env::temp_dir().join(format!("stexo-loader-x-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("stexo-loader-x-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         fs::write(
