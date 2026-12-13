@@ -70,7 +70,9 @@ fn dry_run_prepares_workspace_and_prints_command() {
     assert_eq!(result["contractVersion"], 1);
     assert_eq!(result["planSha256"].as_str().unwrap().len(), 64);
     assert_eq!(result["factorySha256"].as_str().unwrap().len(), 64);
-    assert!(result["validations"].as_array().unwrap().is_empty());
+    // Filled by the validations pass; artifacts stay empty until a run
+    // produces them.
+    assert_eq!(result["validations"].as_array().unwrap().len(), 3);
     assert!(result["artifacts"].as_array().unwrap().is_empty());
     assert!(result["resolvedCommit"].is_null());
     assert_eq!(result["provenance"]["repo"], "reported");

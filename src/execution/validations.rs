@@ -21,6 +21,8 @@ use super::result::{RunResult, Validation, RESULT_CONTRACT_VERSION};
 use crate::definition::digest;
 
 pub const BLOCKING: &str = "blocking";
+/// Part of the severity vocabulary; no current check is non-blocking yet.
+#[allow(dead_code)]
 pub const NON_BLOCKING: &str = "non-blocking";
 pub const INFORMATIONAL: &str = "informational";
 

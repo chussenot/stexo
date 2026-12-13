@@ -179,8 +179,13 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
     let mut result = result;
     result.validations = validations::run_validations(&ws.dir);
     for v in &result.validations {
+        let event = match v.status.as_str() {
+            "pass" => "validation.passed",
+            "fail" => "validation.failed",
+            _ => "validation.skipped",
+        };
         emit(
-            &format!("validation.{}", v.status),
+            event,
             Some(serde_json::json!({
                 "name": v.name,
                 "severity": v.severity,
