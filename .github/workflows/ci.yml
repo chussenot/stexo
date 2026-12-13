@@ -84,38 +84,33 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: cog check --ignore-merge-commits "${BASE}..HEAD"
 
-  # TEMPORARY (probe branch only): dump every job log of this run to the
-  # ci-logs branch so failures can be read from this environment.
-  logs:
+  # TEMPORARY (probe branch only): re-run every gate and push the raw command
+  # output to the ci-logs branch, so failures can be read from this
+  # environment (the Actions log API is not reachable from here).
+  debug:
     if: always()
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ci-logs
           path: logs-wt
-      - name: Dump job logs
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_ID: ${{ github.run_id }}
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+      - name: Capture gate output
         run: |
-          set -e
-          mkdir -p logs-wt/logs
-          ids=$(curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/chussenot/stexo/actions/runs/$RUN_ID/jobs?per_page=100" \
-            | python3 -c "import sys,json; d=json.load(sys.stdin); print(' '.join(str(j['id']) for j in d.get('jobs',[])))")
-          for id in $ids; do
-            curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/chussenot/stexo/actions/jobs/$id/logs" \
-              > "logs-wt/logs/job-$id.log" || true
-          done
+          set +e
+          cargo fmt --check > logs-wt/fmt.out 2>&1; echo "fmt exit=$?" >> logs-wt/fmt.out
+          cargo clippy --all-targets -- -D warnings > logs-wt/clippy.out 2>&1; echo "clippy exit=$?" >> logs-wt/clippy.out
+          cargo test > logs-wt/test.out 2>&1; echo "test exit=$?" >> logs-wt/test.out
+          bash scripts/check-docs.sh > logs-wt/docs.out 2>&1; echo "docs exit=$?" >> logs-wt/docs.out
+      - name: Push gate output
+        run: |
           cd logs-wt
           git config user.email "ci@stexo.local"
           git config user.name "stexo-ci"
           git add -A
-          git commit -m "ci: dump logs for run $RUN_ID [skip ci]" || true
+          git commit -m "ci: gate output [skip ci]" || true
           git push origin HEAD:ci-logs
-
-# retrigger
