@@ -19,6 +19,8 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::Deserialize;
 
+use super::digest;
+
 /// A parsed `factory.yaml`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -184,10 +186,12 @@ pub struct Harness {
 }
 
 /// The root of a factory definition on disk. `root` is canonicalized at
-/// load time so `safe_join` results can be trusted.
+/// load time so `safe_join` results can be trusted, and `factory_sha256`
+/// is the digest of the raw `factory.yaml` bytes.
 #[derive(Debug)]
 pub struct FactoryDefinition {
     pub root: PathBuf,
+    pub factory_sha256: String,
     pub factory: FactoryYaml,
 }
 
@@ -206,7 +210,11 @@ pub fn load_factory(root: &Path) -> Result<FactoryDefinition> {
     check_factory_keys(&raw)?;
     let factory: FactoryYaml =
         serde_yaml::from_value(raw).with_context(|| format!("cannot parse {}", path.display()))?;
-    Ok(FactoryDefinition { root, factory })
+    Ok(FactoryDefinition {
+        root,
+        factory_sha256: digest::sha256_hex(text.as_bytes()),
+        factory,
+    })
 }
 
 /// Split a Markdown file with YAML frontmatter into (frontmatter, body).
@@ -307,6 +315,23 @@ pub fn list_skills(root: &Path, worker: &str) -> Result<Vec<String>> {
     )?;
     names.sort();
     Ok(names)
+}
+
+/// Which file backs a skill for a worker: the worker-scoped one wins over
+/// the factory-wide one on name collision (SPEC §4 skills precedence).
+/// Returns the SKILL.md path and the precedence level ("worker" or
+/// "factory").
+pub fn skill_source(root: &Path, worker: &str, name: &str) -> Result<(PathBuf, &'static str)> {
+    validate_name(name)?;
+    let worker_skill = safe_join(root, &format!("workers/{worker}/skills/{name}/SKILL.md"))?;
+    if worker_skill.is_file() {
+        return Ok((worker_skill, "worker"));
+    }
+    let factory_skill = safe_join(root, &format!("skills/{name}/SKILL.md"))?;
+    if factory_skill.is_file() {
+        return Ok((factory_skill, "factory"));
+    }
+    bail!("skill {name:?} not found for worker {worker:?}");
 }
 
 fn collect_skills(dir: &Path, names: &mut Vec<String>) -> Result<()> {
@@ -482,7 +507,7 @@ mod tests {
     }
 
     #[test]
-    fn load_factory_allows_x_extension_keys() {
+    fn load_factory_allows_x_extension_keys_and_digests() {
         let dir = std::env::temp_dir().join(format!("stexo-loader-x-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
@@ -491,7 +516,8 @@ mod tests {
             "schemaVersion: \"0.1\"\nname: x\nrepositories: []\nx-warp:\n  ui: true\n",
         )
         .unwrap();
-        assert!(load_factory(&dir).is_ok());
+        let def = load_factory(&dir).unwrap();
+        assert_eq!(def.factory_sha256.len(), 64);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -512,6 +538,18 @@ mod tests {
         assert!(validate_name("").is_err());
         assert!(validate_name("implement").is_ok());
         assert!(validate_name("repo_hygiene-2").is_ok());
+    }
+
+    #[test]
+    fn skill_source_prefers_worker_scope() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/factory");
+        let (p, prec) = skill_source(&root, "implement", "pr-flow").unwrap();
+        assert_eq!(prec, "worker");
+        assert!(p.ends_with("workers/implement/skills/pr-flow/SKILL.md"));
+        let (p, prec) = skill_source(&root, "implement", "repo-hygiene").unwrap();
+        assert_eq!(prec, "factory");
+        assert!(p.ends_with("skills/repo-hygiene/SKILL.md"));
+        assert!(skill_source(&root, "implement", "nope").is_err());
     }
 
     #[test]

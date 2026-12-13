@@ -7,11 +7,15 @@
 //!
 //! Constructs stexo cannot honor are never silently ignored: execution-
 //! changing ones (gates, nested scopes) fail here, everything else is
-//! recorded in the plan's `unsupported` list.
+//! recorded in the plan's `unsupported` list. The plan is a versioned,
+//! serde-generated contract (contractVersion 1): every instruction and skill
+//! carries a sha256 digest, and the plan itself is digested when written to
+//! the run workspace.
 
 use anyhow::{anyhow, Context, Result};
 use serde::Serialize;
 
+use super::digest;
 use super::loader::{self, FactoryDefinition, Prompt, Stage};
 use super::validation;
 
@@ -19,10 +23,18 @@ use super::validation;
 /// shorthand for the runtime's default agent harness).
 pub const DEFAULT_HARNESS: &str = "claude-code";
 
+/// Version of the serialized execution plan contract.
+pub const PLAN_CONTRACT_VERSION: u32 = 1;
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExecutionPlan {
+    pub contract_version: u32,
     pub factory_name: String,
+    /// Canonical path of the factory root the plan was resolved from.
+    pub factory_root: String,
+    /// sha256 of the raw factory.yaml bytes.
+    pub factory_sha256: String,
     pub schema_version: String,
     pub stage_id: String,
     pub worker_id: String,
@@ -33,7 +45,7 @@ pub struct ExecutionPlan {
     pub repositories: Vec<String>,
     pub secrets: Vec<String>,
     pub instructions: Vec<Instruction>,
-    pub skills: Vec<String>,
+    pub skills: Vec<SkillRef>,
     pub stage_inputs: Option<String>,
     pub stage_outputs: Option<String>,
     /// OFS constructs present in the definition that stexo records but does
@@ -42,12 +54,29 @@ pub struct ExecutionPlan {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Instruction {
     pub source: String,
     pub lines: usize,
+    /// sha256 of `text`.
+    pub sha256: String,
     /// The full text, so phase 2 can write it into the run workspace without
     /// re-reading the definition tree.
     pub text: String,
+}
+
+/// One skill the plan resolves, deterministically: worker-scoped skills win
+/// over factory-wide ones (SPEC §4), and the winning file is digested.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillRef {
+    pub name: String,
+    /// Path of the SKILL.md that won, relative to the factory root.
+    pub source: String,
+    /// "worker" or "factory".
+    pub precedence: String,
+    /// sha256 of the SKILL.md bytes.
+    pub sha256: String,
 }
 
 pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan> {
@@ -209,6 +238,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
     let mut instructions = vec![Instruction {
         source: format!("workers/{worker_id}/worker.md (body)"),
         lines: worker.instructions.lines().count(),
+        sha256: digest::sha256_hex(worker.instructions.as_bytes()),
         text: worker.instructions.clone(),
     }];
     if let Some(prompt) = &stage.prompt {
@@ -216,6 +246,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
             Prompt::Inline(text) => instructions.push(Instruction {
                 source: "blueprint stage prompt (inline)".to_string(),
                 lines: text.lines().count(),
+                sha256: digest::sha256_hex(text.as_bytes()),
                 text: text.clone(),
             }),
             Prompt::File { file } => {
@@ -226,6 +257,7 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
                 instructions.push(Instruction {
                     source: file.clone(),
                     lines: text.lines().count(),
+                    sha256: digest::sha256_hex(text.as_bytes()),
                     text,
                 });
             }
@@ -236,10 +268,32 @@ pub fn resolve(def: &FactoryDefinition, stage_id: &str) -> Result<ExecutionPlan>
         .iter()
         .map(|r| format!("{}/{}", r.owner, r.name))
         .collect();
-    let skills = loader::list_skills(&def.root, &worker_id)?;
+
+    // Skills resolve deterministically: worker scope wins, and the winning
+    // SKILL.md is digested so the workspace copy can be verified later.
+    let mut skills = Vec::new();
+    for name in loader::list_skills(&def.root, &worker_id)? {
+        let (path, precedence) = loader::skill_source(&def.root, &worker_id, &name)?;
+        let bytes = std::fs::read(&path)
+            .with_context(|| format!("cannot read skill file {}", path.display()))?;
+        let source = path
+            .strip_prefix(&def.root)
+            .unwrap_or(path.as_path())
+            .display()
+            .to_string();
+        skills.push(SkillRef {
+            name,
+            source,
+            precedence: precedence.to_string(),
+            sha256: digest::sha256_hex(&bytes),
+        });
+    }
 
     Ok(ExecutionPlan {
+        contract_version: PLAN_CONTRACT_VERSION,
         factory_name: def.factory.name.clone(),
+        factory_root: def.root.display().to_string(),
+        factory_sha256: def.factory_sha256.clone(),
         schema_version: def.factory.schema_version.clone(),
         stage_id: stage_id.to_string(),
         worker_role: worker.frontmatter.worker_role,

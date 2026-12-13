@@ -21,10 +21,12 @@ pub fn run(args: &ResolveArgs, json: bool) -> Result<u8> {
 }
 
 fn print_plan(plan: &ExecutionPlan) {
-    println!("execution plan (resolve only, no agent launched)");
+    println!("execution plan (resolve only, no agent launched, contract v1)");
     println!(
-        "  factory:    {} (schemaVersion {})",
-        plan.factory_name, plan.schema_version
+        "  factory:    {} (schemaVersion {}, sha256 {}…)",
+        plan.factory_name,
+        plan.schema_version,
+        &plan.factory_sha256[..12]
     );
     println!("  stage:      {}", plan.stage_id);
     let role = plan
@@ -54,7 +56,8 @@ fn print_plan(plan: &ExecutionPlan) {
         println!("    - {} ({} lines)", i.source, i.lines);
     }
     if !plan.skills.is_empty() {
-        println!("  skills:     {}", plan.skills.join(", "));
+        let names: Vec<&str> = plan.skills.iter().map(|s| s.name.as_str()).collect();
+        println!("  skills:     {}", names.join(", "));
     }
     if let Some(o) = &plan.stage_outputs {
         println!("  stage outputs: {o}");

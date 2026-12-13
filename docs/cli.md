@@ -60,6 +60,11 @@ blueprint entry point `start`, stage transitions `to`, `mcpServers`,
 `networkPolicy`, and similar) is not silently dropped: each is listed in the
 plan's `unsupported` field, in both the human digest and the JSON.
 
+The plan itself is a versioned contract (`contractVersion: 1`): it records the
+factory root and the sha256 of `factory.yaml`, a sha256 per instruction, and
+per skill the winning source path, its precedence (`worker` over `factory`) and
+its sha256.
+
 ### `stexo run`
 
 Execute one Open Factory Spec blueprint stage: resolve the stage into a plan,
@@ -78,12 +83,25 @@ stexo run --factory <DIR> --stage <NAME> [--repo <OWNER/NAME>] [--ref <REF>] [--
 - `--dry-run` — prepare the workspace and print the agent command without spawning it; the result status is `dry-run`
 - `--json` — emit the run result as JSON instead of the human digest
 
-The run workspace `<workspace>/runs/<run-id>/` holds `plan.json` (the resolved
-plan), `instructions.md` (worker body plus stage prompt), `skills/` (a copy of
-every skill the plan lists), and after the agent ran, `transcript.md` and
-`result.json`. One JSON line per run is also appended to
+The run workspace `<workspace>/runs/<run-id>/` holds `manifest.json` (run
+identity plus the factory and plan sha256 digests), `plan.json` (the resolved
+plan, contract version 1: every instruction and skill carries a sha256
+digest, and skills record which scope won), `instructions.md` (worker body
+plus stage prompt), `skills/` (a full copy of every skill directory the plan
+resolved), `events.jsonl` (the append-only lifecycle ledger: run.created,
+plan.resolved, workspace.prepared, harness.started, harness.stdout,
+harness.completed/failed, run.completed/failed), and after the agent ran,
+`transcript.md` and `result.json`. One JSON line per run is also appended to
 `<workspace>/runs.jsonl`, ledger-style, so a fleet of runs can be read back as
 a stream.
+
+`result.json` is a versioned, serde-generated contract (`contractVersion: 1`),
+never LLM-produced. Besides the run identity and outcome it carries
+`factorySha256` and `planSha256`, the `events` ledger path, empty
+`validations`/`artifacts` lists until a validations pass fills them,
+`resolvedCommit: null`, and a `provenance` object marking `repo` and `gitRef`
+as `reported` (recorded verbatim from the command line) and `resolvedCommit` as
+`unavailable` (stexo performs no checkout).
 
 A run directory is never overwritten: the run id is
 `<UTC timestamp>-<stage>`, and if that directory already exists the next

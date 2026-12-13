@@ -66,13 +66,52 @@ fn dry_run_prepares_workspace_and_prints_command() {
     assert_eq!(result["runner"], "linux-standard");
     assert!(result["transcript"].is_null());
     assert!(result["command"].as_str().unwrap().contains("--print"));
+    // Contract v1 result: versioned, digested, with provenance.
+    assert_eq!(result["contractVersion"], 1);
+    assert_eq!(result["planSha256"].as_str().unwrap().len(), 64);
+    assert_eq!(result["factorySha256"].as_str().unwrap().len(), 64);
+    assert!(result["validations"].as_array().unwrap().is_empty());
+    assert!(result["artifacts"].as_array().unwrap().is_empty());
+    assert!(result["resolvedCommit"].is_null());
+    assert_eq!(result["provenance"]["repo"], "reported");
+    assert_eq!(result["provenance"]["gitRef"], "reported");
+    assert_eq!(result["provenance"]["resolvedCommit"], "unavailable");
 
     let run_dir = ws.join("runs").join(&run_id);
     let text = fs::read_to_string(run_dir.join("plan.json")).unwrap();
     let plan: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(plan["stageId"], "review");
     assert_eq!(plan["workerId"], "implement");
+    assert_eq!(plan["contractVersion"], 1);
     assert!(!plan["unsupported"].as_array().unwrap().is_empty());
+    assert_eq!(
+        plan["skills"].as_array().unwrap()[0]["sha256"].as_str().unwrap().len(),
+        64
+    );
+
+    // manifest.json ties the run to the factory and plan digests.
+    let manifest: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(run_dir.join("manifest.json")).unwrap())
+            .unwrap();
+    assert_eq!(manifest["contractVersion"], 1);
+    assert_eq!(manifest["runId"], run_id);
+    assert_eq!(manifest["attempt"], 1);
+    assert_eq!(manifest["planSha256"], result["planSha256"]);
+    assert_eq!(manifest["factorySha256"], result["factorySha256"]);
+
+    // events.jsonl is the append-only lifecycle ledger.
+    let events = fs::read_to_string(run_dir.join("events.jsonl")).unwrap();
+    let names: Vec<String> = events
+        .lines()
+        .map(|l| {
+            let v: serde_json::Value = serde_json::from_str(l).unwrap();
+            v["event"].as_str().unwrap().to_string()
+        })
+        .collect();
+    assert_eq!(
+        names,
+        vec!["run.created", "plan.resolved", "workspace.prepared", "run.completed"]
+    );
 
     let instructions = fs::read_to_string(run_dir.join("instructions.md")).unwrap();
     assert!(
