@@ -118,6 +118,9 @@ fn dry_run_prepares_workspace_and_prints_command() {
             "run.created",
             "plan.resolved",
             "workspace.prepared",
+            "validation.passed",
+            "validation.passed",
+            "validation.skipped",
             "run.completed"
         ]
     );
