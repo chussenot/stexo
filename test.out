@@ -1,60 +1,32 @@
-[1m[92m   Compiling[0m utf8parse v0.2.2
-[1m[92m   Compiling[0m colorchoice v1.0.6
-[1m[92m   Compiling[0m anstyle-query v1.1.6
-[1m[92m   Compiling[0m is_terminal_polyfill v1.70.2
-[1m[92m   Compiling[0m anstyle-parse v1.0.1
-[1m[92m   Compiling[0m anstyle v1.0.15
-[1m[92m   Compiling[0m serde_core v1.0.230
-[1m[92m   Compiling[0m num-traits v0.2.19
-[1m[92m   Compiling[0m anstream v1.0.1
-[1m[92m   Compiling[0m clap_lex v1.1.2
-[1m[92m   Compiling[0m iana-time-zone v0.1.65
-[1m[92m   Compiling[0m strsim v0.11.1
-[1m[92m   Compiling[0m clap_builder v4.6.10
-[1m[92m   Compiling[0m chrono v0.4.46
-[1m[92m   Compiling[0m equivalent v1.0.3
-[1m[92m   Compiling[0m itoa v1.0.19
-[1m[92m   Compiling[0m hashbrown v0.17.2
-[1m[92m   Compiling[0m indexmap v2.15.0
-[1m[92m   Compiling[0m serde v1.0.230
-[1m[92m   Compiling[0m zmij v1.0.23
 [1m[92m   Compiling[0m stexo v0.1.0 (/home/runner/work/stexo/stexo)
-[1m[92m   Compiling[0m unsafe-libyaml v0.2.11
-[1m[92m   Compiling[0m clap v4.6.10
-[1m[92m   Compiling[0m ryu v1.0.23
-[1m[92m   Compiling[0m memchr v2.8.4
-[1m[92m   Compiling[0m clap_complete v4.6.12
-[1m[92m   Compiling[0m serde_json v1.0.157
-[1m[92m   Compiling[0m serde_yaml v0.9.34+deprecated
-[1m[92m   Compiling[0m anyhow v1.0.105
-[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 3.72s
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 1.87s
 [1m[92m     Running[0m unittests src/main.rs (target/debug/build/stexo/570829e5ba29a606/out/stexo-570829e5ba29a606)
 
 running 27 tests
 test cmd::hello::tests::greeting_contains_the_name ... ok
 test cmd::hello::tests::greeting_defaults_to_world ... ok
+test definition::loader::tests::frontmatter_rejects_non_frontmatter ... ok
 test definition::loader::tests::duplicate_yaml_keys_are_rejected ... ok
 test definition::loader::tests::factory_yaml_parses_minimal ... ok
-test definition::loader::tests::frontmatter_rejects_non_frontmatter ... ok
 test definition::loader::tests::frontmatter_split ... ok
-test definition::loader::tests::prompt_is_inline_or_file ... ok
 test definition::loader::tests::safe_join_refuses_escape_and_symlinks ... ok
-test definition::loader::tests::validate_name_rejects_path_tricks ... ok
-test definition::loader::tests::load_factory_allows_x_extension_keys ... ok
+test definition::loader::tests::prompt_is_inline_or_file ... ok
 test definition::loader::tests::load_factory_rejects_unknown_keys ... ok
-test definition::validation::tests::accepts_both_known_versions ... ok
+test definition::loader::tests::load_factory_allows_x_extension_keys ... ok
+test definition::loader::tests::validate_name_rejects_path_tricks ... ok
 test definition::validation::tests::rejects_empty_name ... ok
+test definition::validation::tests::accepts_both_known_versions ... ok
 test definition::validation::tests::rejects_unknown_schema_version ... ok
-test definition::validation::tests::requires_repositories_key ... ok
 test definition::validation::tests::rejects_reserved_stage_name ... ok
+test definition::validation::tests::requires_repositories_key ... ok
 test definition::validation::tests::requires_worker_defaults ... ok
+test execution::harness::tests::display_quotes_arguments_with_spaces ... ok
 test definition::validation::tests::worker_defaults_model_xor_harness ... ok
 test execution::harness::tests::claude_code_command_carries_model_instructions_and_prompt ... ok
-test execution::harness::tests::display_quotes_arguments_with_spaces ... ok
-test execution::workspace::tests::copy_skills_copies_worker_and_factory_scope ... ok
+test execution::harness::tests::missing_harness_type_is_rejected ... ok
 test execution::harness::tests::model_only_plan_uses_the_default_harness ... ok
 test execution::harness::tests::unsupported_harness_is_rejected ... ok
-test execution::harness::tests::missing_harness_type_is_rejected ... ok
+test execution::workspace::tests::copy_skills_copies_worker_and_factory_scope ... ok
 test execution::workspace::tests::run_id_is_timestamped_and_sanitized ... ok
 test execution::workspace::tests::instructions_md_lists_every_instruction ... ok
 test execution::workspace::tests::prepare_never_overwrites_an_existing_run_dir ... ok
@@ -64,9 +36,9 @@ test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 [1m[92m     Running[0m tests/cli.rs (target/debug/build/stexo/297372e4a918257e/out/cli-297372e4a918257e)
 
 running 6 tests
-test hello_prints_greeting ... ok
 test hello_defaults_to_world ... ok
 test hello_json_is_valid ... ok
+test hello_prints_greeting ... ok
 test completion_bash_is_nonempty ... ok
 test version_reports_crate_and_version ... ok
 test unknown_subcommand_is_a_usage_error ... ok
@@ -78,21 +50,21 @@ test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 9 tests
 test resolve_missing_factory_fails_with_reason ... ok
 test resolve_factory_with_unknown_key_fails ... ok
-test resolve_gated_stage_fails_explicitly ... ok
 test resolve_json_is_structured ... ok
+test resolve_gated_stage_fails_explicitly ... ok
 test resolve_missing_prompt_file_fails_with_reason ... ok
 test resolve_nested_scope_fails_explicitly ... ok
+test resolve_stage_prints_readable_plan ... ok
 test resolve_prompt_file_escaping_the_root_fails ... ok
 test resolve_unknown_stage_fails_with_reason ... ok
-test resolve_stage_prints_readable_plan ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
 [1m[92m     Running[0m tests/run.rs (target/debug/build/stexo/3fe3df7af0e81339/out/run-3fe3df7af0e81339)
 
 running 6 tests
-test dry_run_prepares_workspace_and_prints_command ... ok
 test run_json_prints_the_result_with_repo_and_ref ... ok
+test dry_run_prepares_workspace_and_prints_command ... ok
 test run_invokes_the_harness_and_records_the_transcript ... ok
 test run_reports_agent_failure ... ok
 test run_unknown_stage_fails_with_reason ... ok
