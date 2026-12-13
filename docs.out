@@ -1,0 +1,2 @@
+check-docs: ./target/debug/stexo not built — run `cargo build` first
+docs exit=2

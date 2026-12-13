@@ -1,0 +1,199 @@
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:232:
+     let (fm, instructions) = split_frontmatter(&text)
+         .with_context(|| format!("{} is not a worker file", path.display()))?;
+     if let Some(m) = fm.as_mapping() {
+-        check_keys(m, WORKER_KEYS, &format!("workers/{name}/worker.md frontmatter"))?;
++        check_keys(
++            m,
++            WORKER_KEYS,
++            &format!("workers/{name}/worker.md frontmatter"),
++        )?;
+     }
+     let frontmatter: WorkerFrontmatter = serde_yaml::from_value(fm)
+         .with_context(|| format!("cannot parse frontmatter of {}", path.display()))?;
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:293:
+     validate_name(worker)?;
+     let mut names: Vec<String> = Vec::new();
+     collect_skills(&safe_join(root, "skills")?, &mut names)?;
+-    collect_skills(&safe_join(root, &format!("workers/{worker}/skills"))?, &mut names)?;
++    collect_skills(
++        &safe_join(root, &format!("workers/{worker}/skills"))?,
++        &mut names,
++    )?;
+     names.sort();
+     Ok(names)
+ }
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:305:
+     };
+     for e in rd.flatten() {
+         let p = e.path();
+-        let md = fs::symlink_metadata(&p)
+-            .with_context(|| format!("cannot stat {}", p.display()))?;
++        let md =
++            fs::symlink_metadata(&p).with_context(|| format!("cannot stat {}", p.display()))?;
+         if md.file_type().is_symlink() {
+             bail!(
+                 "{} is a symlink; a factory tree must not cross symlinks (SPEC §2)",
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:396:
+     if let Some(repos) = raw.get("repositories").and_then(|v| v.as_sequence()) {
+         for (i, r) in repos.iter().enumerate() {
+             if let Some(m) = r.as_mapping() {
+-                check_keys(m, REPOSITORY_KEYS, &format!("factory.yaml repositories[{i}]"))?;
++                check_keys(
++                    m,
++                    REPOSITORY_KEYS,
++                    &format!("factory.yaml repositories[{i}]"),
++                )?;
+             }
+         }
+     }
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:445:
+     fn duplicate_yaml_keys_are_rejected() {
+         let r: Result<FactoryYaml, _> =
+             serde_yaml::from_str("schemaVersion: \"0.1\"\nschemaVersion: \"0.2\"\nname: x\n");
+-        assert!(r.is_err(), "SPEC §3: duplicate mapping keys MUST be rejected");
++        assert!(
++            r.is_err(),
++            "SPEC §3: duplicate mapping keys MUST be rejected"
++        );
+     }
+ 
+     #[test]
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:465:
+ 
+     #[test]
+     fn load_factory_allows_x_extension_keys() {
+-        let dir =
+-            std::env::temp_dir().join(format!("stexo-loader-x-{}", std::process::id()));
++        let dir = std::env::temp_dir().join(format!("stexo-loader-x-{}", std::process::id()));
+         let _ = fs::remove_dir_all(&dir);
+         fs::create_dir_all(&dir).unwrap();
+         fs::write(
+Diff in /home/runner/work/stexo/stexo/src/definition/resolver.rs:96:
+         unsupported.push("factory.yaml networkPolicy: not enforced by stexo".to_string());
+     }
+     if f.integrations.is_some() {
+-        unsupported.push("factory.yaml integrations: managed by the runtime, not stexo".to_string());
++        unsupported
++            .push("factory.yaml integrations: managed by the runtime, not stexo".to_string());
+     }
+     if f.cloud_providers.is_some() {
+         unsupported
+Diff in /home/runner/work/stexo/stexo/src/definition/resolver.rs:103:
+             .push("factory.yaml cloudProviders: managed by the runtime, not stexo".to_string());
+     }
+     if f.scorer_defaults.is_some() {
+-        unsupported.push("factory.yaml scorerDefaults: scorers are outside stexo's scope".to_string());
++        unsupported
++            .push("factory.yaml scorerDefaults: scorers are outside stexo's scope".to_string());
+     }
+     if f.code_forges.is_some() {
+         unsupported
+Diff in /home/runner/work/stexo/stexo/src/definition/resolver.rs:121:
+         unsupported.push("repositories[].codeForge: recorded as owner/name only".to_string());
+     }
+     if repos.iter().any(|r| r.deferred == Some(true)) {
+-        unsupported.push("repositories[].deferred: stexo does not check out repositories".to_string());
++        unsupported
++            .push("repositories[].deferred: stexo does not check out repositories".to_string());
+     }
+ 
+     let worker_id = stage
+Diff in /home/runner/work/stexo/stexo/src/definition/resolver.rs:167:
+         }
+     }
+     if worker.frontmatter.mcp_servers.is_some() {
+-        unsupported.push(format!("workers/{worker_id}/worker.md mcpServers: not passed to the harness"));
++        unsupported.push(format!(
++            "workers/{worker_id}/worker.md mcpServers: not passed to the harness"
++        ));
+     }
+     if worker.frontmatter.required_repos.is_some() {
+         unsupported.push(format!(
+Diff in /home/runner/work/stexo/stexo/src/definition/resolver.rs:186:
+         ));
+     }
+     if defaults.mcp_servers.is_some() {
+-        unsupported.push("factory.yaml workerDefaults.mcpServers: not passed to the harness".to_string());
++        unsupported
++            .push("factory.yaml workerDefaults.mcpServers: not passed to the harness".to_string());
+     }
+ 
+     let runner = worker.frontmatter.runner.clone().or(defaults.runner);
+Diff in /home/runner/work/stexo/stexo/src/definition/resolver.rs:213:
+                 text: text.clone(),
+             }),
+             Prompt::File { file } => {
+-                let path = loader::safe_join(&def.root, file).with_context(|| {
+-                    format!("stage prompt file {file:?} of stage {stage_id:?}")
+-                })?;
++                let path = loader::safe_join(&def.root, file)
++                    .with_context(|| format!("stage prompt file {file:?} of stage {stage_id:?}"))?;
+                 let text = std::fs::read_to_string(&path)
+                     .with_context(|| format!("stage prompt file {} not found", path.display()))?;
+                 instructions.push(Instruction {
+Diff in /home/runner/work/stexo/stexo/src/definition/validation.rs:22:
+ 
+ /// workerRole values allowed by the worker schema (SPEC §5.2).
+ pub const WORKER_ROLES: [&str; 7] = [
+-    "foreman", "triage", "spec", "implement", "review", "verify", "custom",
++    "foreman",
++    "triage",
++    "spec",
++    "implement",
++    "review",
++    "verify",
++    "custom",
+ ];
+ 
+ pub fn validate_factory(def: &FactoryDefinition) -> Result<()> {
+Diff in /home/runner/work/stexo/stexo/src/definition/validation.rs:164:
+         }
+     }
+ 
+-    const OK: &str = "schemaVersion: \"0.1\"\nname: x\nrepositories: []\nworkerDefaults:\n  model: m\n";
++    const OK: &str =
++        "schemaVersion: \"0.1\"\nname: x\nrepositories: []\nworkerDefaults:\n  model: m\n";
+ 
+     #[test]
+     fn rejects_unknown_schema_version() {
+Diff in /home/runner/work/stexo/stexo/src/definition/validation.rs:199:
+ 
+     #[test]
+     fn worker_defaults_model_xor_harness() {
+-        let both = OK.replace("  model: m\n", "  model: m\n  harness:\n    type: claude-code\n    model: m\n");
++        let both = OK.replace(
++            "  model: m\n",
++            "  model: m\n  harness:\n    type: claude-code\n    model: m\n",
++        );
+         assert!(validate_manifest(&def(&both)).is_err());
+-        let harness_only = OK.replace("  model: m\n", "  harness:\n    type: claude-code\n    model: m\n");
++        let harness_only = OK.replace(
++            "  model: m\n",
++            "  harness:\n    type: claude-code\n    model: m\n",
++        );
+         assert!(validate_manifest(&def(&harness_only)).is_ok());
+     }
+ 
+Diff in /home/runner/work/stexo/stexo/src/execution/workspace.rs:139:
+             factory_root,
+             &format!("workers/{worker}/skills/{name}/SKILL.md"),
+         )?;
+-        let factory_skill =
+-            loader::safe_join(factory_root, &format!("skills/{name}/SKILL.md"))?;
++        let factory_skill = loader::safe_join(factory_root, &format!("skills/{name}/SKILL.md"))?;
+         let src = if worker_skill.is_file() {
+             worker_skill
+         } else if factory_skill.is_file() {
+Diff in /home/runner/work/stexo/stexo/tests/resolve.rs:74:
+     // Constructs stexo does not execute are recorded, not dropped.
+     let unsupported = v["unsupported"].as_array().unwrap();
+     assert!(
+-        unsupported.iter().any(|u| u.as_str().unwrap().contains("blueprint.start")),
++        unsupported
++            .iter()
++            .any(|u| u.as_str().unwrap().contains("blueprint.start")),
+         "{unsupported:?}"
+     );
+ }
+fmt exit=1
