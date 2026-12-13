@@ -84,28 +84,3 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: cog check --ignore-merge-commits "${BASE}..HEAD"
 
-
-  # TEMPORARY: generate Cargo.lock and push it to a fresh ci-lock-<run-id>
-  # branch. Remove before merge.
-  lock:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: generate lockfile, push to ci-lock-<run-id>
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set +e
-          cargo generate-lockfile
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          cp Cargo.lock /tmp/Cargo.lock
-          git checkout --orphan "ci-lock-${{ github.run_id }}"
-          git rm -rf --quiet . 2>/dev/null
-          cp /tmp/Cargo.lock .
-          git add Cargo.lock
-          git commit -m "ci: generated Cargo.lock"
-          git push origin "ci-lock-${{ github.run_id }}"
