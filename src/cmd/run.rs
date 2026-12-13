@@ -10,7 +10,7 @@ use chrono::Utc;
 
 use crate::cli::RunArgs;
 use crate::definition::{digest, loader, resolver};
-use crate::execution::{events, harness, result, result::RunResult, workspace};
+use crate::execution::{events, harness, result, result::RunResult, validations, workspace};
 
 pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
     let def = loader::load_factory(Path::new(&args.factory))?;
@@ -168,7 +168,29 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
         duration_ms: (finished - started).num_milliseconds() as u64,
     };
 
+    // Write the result first (with empty validations), then validate the
+    // finished workspace against it, record the checks, and rewrite. A
+    // blocking failure marks the run failed even when the agent exited 0:
+    // broken evidence is not a success.
     let result_json = ws.dir.join("result.json");
+    fs::write(&result_json, serde_json::to_string_pretty(&result)?)
+        .with_context(|| format!("cannot write {}", result_json.display()))?;
+
+    let mut result = result;
+    result.validations = validations::run_validations(&ws.dir);
+    for v in &result.validations {
+        emit(
+            &format!("validation.{}", v.status),
+            Some(serde_json::json!({
+                "name": v.name,
+                "severity": v.severity,
+                "message": v.message,
+            })),
+        );
+    }
+    if validations::has_blocking_failure(&result.validations) {
+        result.status = "failed".to_string();
+    }
     fs::write(&result_json, serde_json::to_string_pretty(&result)?)
         .with_context(|| format!("cannot write {}", result_json.display()))?;
 

@@ -4,8 +4,9 @@
 //!
 //! Lifecycle: run.created, plan.resolved, workspace.prepared,
 //! harness.started, harness.stdout / harness.stderr (digests of what the
-//! agent printed), harness.completed / harness.failed, validation.* (added
-//! by the validations pass), artifact.created, and a terminal run.completed /
+//! agent printed), harness.completed / harness.failed,
+//! validation.passed / validation.failed / validation.skipped (the
+//! validations pass), artifact.created, and a terminal run.completed /
 //! run.failed / run.cancelled.
 
 use std::fs;

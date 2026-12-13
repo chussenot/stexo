@@ -297,6 +297,45 @@ fn run_reports_agent_failure() {
     let _ = fs::remove_dir_all(&ws);
 }
 
+#[test]
+fn dry_run_records_validations_with_explicit_statuses() {
+    let ws = temp_dir("validations");
+    let out = stexo()
+        .args([
+            "run",
+            "--factory",
+            FIXTURE,
+            "--stage",
+            "review",
+            "--workspace",
+        ])
+        .arg(&ws)
+        .arg("--dry-run")
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+
+    let (_run_id, result) = run_result(&ws);
+    let vals = result["validations"].as_array().unwrap();
+    assert_eq!(vals.len(), 3, "{vals:?}");
+    for name in ["result-json-contract", "plan-digest-matches-manifest"] {
+        let v = vals.iter().find(|v| v["name"] == name).unwrap();
+        assert_eq!(v["severity"], "blocking", "{v}");
+        assert_eq!(v["status"], "pass", "{v}");
+    }
+    let tr = vals.iter().find(|v| v["name"] == "transcript-nonempty").unwrap();
+    assert_eq!(tr["severity"], "informational");
+    assert_eq!(tr["status"], "skipped", "{tr}");
+
+    // The checks are in the event ledger too.
+    let run_dir = ws.join("runs").join(_run_id);
+    let events = fs::read_to_string(run_dir.join("events.jsonl")).unwrap();
+    assert!(events.contains("validation.passed"), "{events}");
+    assert!(events.contains("validation.skipped"), "{events}");
+
+    let _ = fs::remove_dir_all(&ws);
+}
+
 #[cfg(unix)]
 #[test]
 fn run_timeout_cancels_the_run() {
