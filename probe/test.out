@@ -1,0 +1,133 @@
+[1m[92m   Compiling[0m utf8parse v0.2.2
+[1m[92m   Compiling[0m typenum v1.20.1
+[1m[92m   Compiling[0m anstyle-query v1.1.6
+[1m[92m   Compiling[0m is_terminal_polyfill v1.70.2
+[1m[92m   Compiling[0m anstyle-parse v1.0.1
+[1m[92m   Compiling[0m anstyle v1.0.15
+[1m[92m   Compiling[0m colorchoice v1.0.6
+[1m[92m   Compiling[0m num-traits v0.2.19
+[1m[92m   Compiling[0m anstream v1.0.1
+[1m[92m   Compiling[0m serde_core v1.0.230
+[1m[92m   Compiling[0m clap_lex v1.1.2
+[1m[92m   Compiling[0m iana-time-zone v0.1.65
+[1m[92m   Compiling[0m generic-array v0.14.7
+[1m[92m   Compiling[0m strsim v0.11.1
+[1m[92m   Compiling[0m clap_builder v4.6.10
+[1m[92m   Compiling[0m chrono v0.4.46
+[1m[92m   Compiling[0m crypto-common v0.1.7
+[1m[92m   Compiling[0m block-buffer v0.10.4
+[1m[92m   Compiling[0m hashbrown v0.17.2
+[1m[92m   Compiling[0m equivalent v1.0.3
+[1m[92m   Compiling[0m itoa v1.0.19
+[1m[92m   Compiling[0m indexmap v2.15.0
+[1m[92m   Compiling[0m serde v1.0.230
+[1m[92m   Compiling[0m stexo v0.1.0 (/home/runner/work/stexo/stexo)
+[1m[92m   Compiling[0m zmij v1.0.23
+[1m[92m   Compiling[0m clap v4.6.10
+[1m[92m   Compiling[0m digest v0.10.7
+[1m[92m   Compiling[0m cpufeatures v0.2.17
+[1m[92m   Compiling[0m ryu v1.0.23
+[1m[92m   Compiling[0m unsafe-libyaml v0.2.11
+[1m[92m   Compiling[0m cfg-if v1.0.5
+[1m[92m   Compiling[0m memchr v2.8.4
+[1m[92m   Compiling[0m sha2 v0.10.9
+[1m[92m   Compiling[0m serde_yaml v0.9.34+deprecated
+[1m[92m   Compiling[0m serde_json v1.0.157
+[1m[92m   Compiling[0m clap_complete v4.6.12
+[1m[92m   Compiling[0m anyhow v1.0.105
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 5.38s
+[1m[92m     Running[0m unittests src/main.rs (target/debug/build/stexo/d095b6951c476025/out/stexo-d095b6951c476025)
+
+running 36 tests
+test cmd::hello::tests::greeting_contains_the_name ... ok
+test cmd::hello::tests::greeting_defaults_to_world ... ok
+test definition::digest::tests::sha256_of_empty_is_the_known_constant ... ok
+test definition::digest::tests::sha256_hex_is_lowercase_64_chars ... ok
+test definition::loader::tests::frontmatter_rejects_non_frontmatter ... ok
+test definition::loader::tests::duplicate_yaml_keys_are_rejected ... ok
+test definition::loader::tests::factory_yaml_parses_minimal ... ok
+test definition::loader::tests::frontmatter_split ... ok
+test definition::loader::tests::prompt_is_inline_or_file ... ok
+test definition::loader::tests::safe_join_refuses_escape_and_symlinks ... ok
+test definition::loader::tests::validate_name_rejects_path_tricks ... ok
+test definition::loader::tests::skill_source_prefers_worker_scope ... ok
+test definition::loader::tests::load_factory_allows_x_extension_keys_and_digests ... ok
+test definition::validation::tests::rejects_empty_name ... ok
+test definition::loader::tests::load_factory_rejects_unknown_keys ... ok
+test definition::validation::tests::accepts_both_known_versions ... ok
+test definition::validation::tests::rejects_unknown_schema_version ... ok
+test definition::validation::tests::requires_repositories_key ... ok
+test definition::validation::tests::requires_worker_defaults ... ok
+test definition::validation::tests::rejects_reserved_stage_name ... ok
+test execution::harness::tests::display_quotes_arguments_with_spaces ... ok
+test definition::validation::tests::worker_defaults_model_xor_harness ... ok
+test execution::events::tests::events_append_as_json_lines ... ok
+test execution::harness::tests::claude_code_command_carries_model_instructions_and_prompt ... ok
+test execution::harness::tests::model_only_plan_uses_the_default_harness ... ok
+test execution::harness::tests::missing_harness_type_is_rejected ... ok
+test execution::validations::tests::all_pass_on_a_consistent_run_dir ... ok
+test execution::validations::tests::digest_mismatch_is_a_blocking_failure ... ok
+test execution::validations::tests::wrong_contract_version_fails_blocking ... ok
+test execution::harness::tests::unsupported_harness_is_rejected ... ok
+test execution::workspace::tests::instructions_md_lists_every_instruction ... ok
+test execution::workspace::tests::copy_skills_copies_whole_skill_dirs ... ok
+test execution::workspace::tests::run_id_is_timestamped_and_sanitized ... ok
+test execution::workspace::tests::prepare_writes_manifest_plan_and_never_overwrites ... ok
+test execution::harness::tests::run_exits_with_code_and_transcript ... ok
+test execution::harness::tests::run_times_out_and_kills_the_child ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.01s
+
+[1m[92m     Running[0m tests/check.rs (target/debug/build/stexo/a52572d36358e4da/out/check-a52572d36358e4da)
+
+running 4 tests
+test check_missing_factory_fails ... ok
+test check_bad_factory_fails_with_the_reason ... ok
+test check_fixture_is_ok_and_reports_unsupported_stages ... ok
+test check_json_is_structured ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests/cli.rs (target/debug/build/stexo/2ef2e7e0dba185c6/out/cli-2ef2e7e0dba185c6)
+
+running 6 tests
+test hello_defaults_to_world ... ok
+test hello_json_is_valid ... ok
+test hello_prints_greeting ... ok
+test completion_bash_is_nonempty ... ok
+test version_reports_crate_and_version ... ok
+test unknown_subcommand_is_a_usage_error ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests/resolve.rs (target/debug/build/stexo/72d80473ac8ffec6/out/resolve-72d80473ac8ffec6)
+
+running 9 tests
+test resolve_missing_factory_fails_with_reason ... ok
+test resolve_factory_with_unknown_key_fails ... ok
+test resolve_gated_stage_fails_explicitly ... ok
+test resolve_json_is_structured ... ok
+test resolve_missing_prompt_file_fails_with_reason ... ok
+test resolve_nested_scope_fails_explicitly ... ok
+test resolve_prompt_file_escaping_the_root_fails ... ok
+test resolve_stage_prints_readable_plan ... ok
+test resolve_unknown_stage_fails_with_reason ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+[1m[92m     Running[0m tests/run.rs (target/debug/build/stexo/997323b97f79c7ac/out/run-997323b97f79c7ac)
+
+running 9 tests
+test run_json_prints_the_result_with_repo_and_ref ... ok
+test dry_run_records_validations_with_explicit_statuses ... ok
+test dry_run_prepares_workspace_and_prints_command ... ok
+test run_unknown_stage_fails_with_reason ... ok
+test show_reads_back_a_run_and_its_events ... ok
+test two_runs_of_the_same_stage_get_distinct_dirs ... ok
+test run_invokes_the_harness_and_records_the_transcript ... ok
+test run_reports_agent_failure ... ok
+test run_timeout_cancels_the_run ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.05s
+
+exit=0
