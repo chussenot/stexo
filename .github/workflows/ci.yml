@@ -105,7 +105,7 @@ jobs:
           cargo test > logs-wt/test.out 2>&1; echo "exit=$?" >> logs-wt/test.out
           bash scripts/check-docs.sh > logs-wt/docs.out 2>&1; echo "exit=$?" >> logs-wt/docs.out
           bash scripts/check-lines.sh github > logs-wt/lines.out 2>&1; echo "exit=$?" >> logs-wt/lines.out
-      - name: push gate logs to ci-logs
+      - name: push gate logs to ci-logs under probe/<run-id>/
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -113,8 +113,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git fetch origin ci-logs 2>/dev/null && git checkout -b ci-logs FETCH_HEAD || git checkout -b ci-logs
-          cp logs-wt/*.out .
-          git add -A '*.out'
+          mkdir -p "probe/${{ github.run_id }}"
+          cp logs-wt/*.out "probe/${{ github.run_id }}/"
+          git add -A 'probe/'
           git commit -m "ci: probe gate logs [skip ci]" || true
           git push origin ci-logs || true
           git checkout -
