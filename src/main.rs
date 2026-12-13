@@ -22,8 +22,10 @@ fn main() -> ExitCode {
     let result = match &cli.command {
         Command::Hello(a) => cmd::hello::run(a, cli.json),
         Command::Completion(a) => cmd::completion::run(a, cli.json),
+        Command::Check(a) => cmd::check::run(a, cli.json),
         Command::Resolve(a) => cmd::resolve::run(a, cli.json),
         Command::Run(a) => cmd::run::run(a, cli.json),
+        Command::Show(a) => cmd::show::run(a, cli.json),
     };
     match result {
         Ok(code) => ExitCode::from(code),

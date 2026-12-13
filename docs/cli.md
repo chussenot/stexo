@@ -28,6 +28,24 @@ stexo completion <SHELL>
 
 - `<SHELL>` — one of `bash`, `zsh`, `fish`, `elvish`, `powershell`
 
+### `stexo check`
+
+Validate a factory definition and report what stexo does with it, without
+resolving a stage or launching anything. Exit code `0` when the definition is
+valid for stexo, `1` otherwise.
+
+```
+stexo check --factory <DIR> [--json]
+```
+
+- `--factory <DIR>` — directory containing `factory.yaml` (default: `.`)
+- `--json` — emit `{"ok": ..., "errors": [...], "unsupported": [...]}` instead of the human digest
+
+The human digest lists each validation error and each construct present in the
+tree that stexo reports but does not execute (out-of-scope resource directories
+such as `automations/`, stages with `gates`, nested scopes). Nothing is silently
+dropped.
+
 ### `stexo resolve`
 
 Resolve one Open Factory Spec blueprint stage into a readable execution plan:
@@ -119,3 +137,19 @@ error or when the agent exits non-zero.
 `--repo` and `--ref` are recorded verbatim in the result: stexo does not check
 out repositories, so there is no resolved commit to report, and the result
 says so by carrying only the requested values.
+
+### `stexo show`
+
+Read back one run's `result.json` and its `events.jsonl` ledger from the
+workspace. Read-only: nothing is re-resolved or re-executed.
+
+```
+stexo show <RUN-ID> [--factory <DIR>] [--workspace <DIR>] [--json]
+```
+
+- `<RUN-ID>` — the run directory name under `<workspace>/runs/`
+- `--factory <DIR>` — directory containing `factory.yaml`; the workspace base defaults to `<factory>/.stexo` (default: `.`)
+- `--workspace <DIR>` — workspace base; overrides `<factory>/.stexo`
+- `--json` — emit `{"result": ..., "events": [...]}` instead of the human digest
+
+Exit code `1` when no run with that id exists under the workspace.

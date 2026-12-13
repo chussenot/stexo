@@ -84,3 +84,43 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: cog check --ignore-merge-commits "${BASE}..HEAD"
 
+  # TEMPORARY: debug job — re-runs the gates, pushes raw output to the
+  # ci-logs branch, and pushes `cargo fmt` output back to this PR branch.
+  # Remove before merge.
+  debug:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+      - name: run gates, capture output
+        run: |
+          mkdir -p logs-wt
+          cargo fmt --check > logs-wt/fmt.out 2>&1; echo "exit=$?" >> logs-wt/fmt.out
+          cargo clippy --all-targets --all-features -- -D warnings > logs-wt/clippy.out 2>&1; echo "exit=$?" >> logs-wt/clippy.out
+          cargo test > logs-wt/test.out 2>&1; echo "exit=$?" >> logs-wt/test.out
+          bash scripts/check-docs.sh > logs-wt/docs.out 2>&1; echo "exit=$?" >> logs-wt/docs.out
+      - name: push gate logs to ci-logs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin ci-logs 2>/dev/null && git checkout -b ci-logs FETCH_HEAD || git checkout -b ci-logs
+          cp logs-wt/fmt.out logs-wt/clippy.out logs-wt/test.out logs-wt/docs.out .
+          git add fmt.out clippy.out test.out docs.out
+          git commit -m "ci: probe gate logs [skip ci]" || true
+          git push origin ci-logs || true
+          git checkout -
+      - name: cargo fmt, push back to this branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cargo fmt
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "style: apply cargo fmt [skip ci]" || true
+          git push origin HEAD:${{ github.head_ref }} || true

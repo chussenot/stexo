@@ -9,12 +9,12 @@
 //! commit); `observed`/`derived` are used for values stexo measured or
 //! computed itself.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Version of the serialized RunResult contract.
 pub const RESULT_CONTRACT_VERSION: u32 = 1;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Validation {
     pub name: String,
@@ -25,7 +25,7 @@ pub struct Validation {
     pub message: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Artifact {
     pub path: String,
@@ -33,7 +33,7 @@ pub struct Artifact {
     pub kind: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Provenance {
     pub repo: String,
@@ -41,7 +41,7 @@ pub struct Provenance {
     pub resolved_commit: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunResult {
     pub contract_version: u32,
