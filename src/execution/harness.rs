@@ -20,7 +20,8 @@
 use std::io::Read as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::thread;
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context, Result};
@@ -86,7 +87,10 @@ pub fn build_command(plan: &ExecutionPlan, run_dir: &Path, prompt: &str) -> Resu
 pub enum HarnessOutcome {
     /// The process exited on its own. `code` is None when it died on a
     /// signal. `transcript` is stdout, then stderr if any.
-    Exited { code: Option<i32>, transcript: String },
+    Exited {
+        code: Option<i32>,
+        transcript: String,
+    },
     /// The timeout elapsed first: the child was killed, and `transcript`
     /// holds whatever it had printed until then.
     TimedOut { transcript: String },
@@ -114,42 +118,67 @@ pub fn run(
         .with_context(|| format!("cannot spawn {}", cmd.display()))?;
     let mut stdout = child.stdout.take().expect("stdout was piped");
     let mut stderr = child.stderr.take().expect("stderr was piped");
-    let out_reader = thread::spawn(move || {
-        let mut b = Vec::new();
-        let _ = stdout.read_to_end(&mut b);
-        b
-    });
-    let err_reader = thread::spawn(move || {
-        let mut b = Vec::new();
-        let _ = stderr.read_to_end(&mut b);
-        b
-    });
+    // Reader threads append chunks into shared buffers as they arrive, so
+    // the transcript is never lost even if a reader is still blocked on a
+    // pipe a grandchild kept open after we killed the direct child.
+    let out_buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
+    let err_buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
+    let out_reader = drain(stdout, out_buf.clone());
+    let err_reader = drain(stderr, err_buf.clone());
 
     let deadline = timeout.map(|t| Instant::now() + t);
     loop {
         if let Some(status) = child.try_wait()? {
-            let transcript = merge(
-                out_reader.join().unwrap_or_default(),
-                err_reader.join().unwrap_or_default(),
-            );
+            let (o, e) = collect(&out_reader, &err_reader, &out_buf, &err_buf);
             return Ok(HarnessOutcome::Exited {
                 code: status.code(),
-                transcript,
+                transcript: merge(o, e),
             });
         }
         if let Some(d) = deadline {
             if Instant::now() >= d {
                 let _ = child.kill();
                 let _ = child.wait();
-                let transcript = merge(
-                    out_reader.join().unwrap_or_default(),
-                    err_reader.join().unwrap_or_default(),
-                );
-                return Ok(HarnessOutcome::TimedOut { transcript });
+                let (o, e) = collect(&out_reader, &err_reader, &out_buf, &err_buf);
+                return Ok(HarnessOutcome::TimedOut {
+                    transcript: merge(o, e),
+                });
             }
         }
         thread::sleep(POLL_INTERVAL);
     }
+}
+
+/// One reader thread: copy the pipe into the shared buffer chunk by chunk.
+fn drain<R: Read + Send + 'static>(mut r: R, buf: Arc<Mutex<Vec<u8>>>) -> JoinHandle<()> {
+    thread::spawn(move || {
+        let mut chunk = [0u8; 8192];
+        loop {
+            match r.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => buf.lock().unwrap().extend_from_slice(&chunk[..n]),
+            }
+        }
+    })
+}
+
+/// Wait briefly for the reader threads to hit EOF, then take whatever they
+/// have read. A grandchild holding the pipe open must not block the run
+/// forever: after the grace period the partial transcript is the evidence.
+fn collect(
+    out_reader: &JoinHandle<()>,
+    err_reader: &JoinHandle<()>,
+    out_buf: &Arc<Mutex<Vec<u8>>>,
+    err_buf: &Arc<Mutex<Vec<u8>>>,
+) -> (Vec<u8>, Vec<u8>) {
+    let grace = Instant::now() + Duration::from_secs(5);
+    while !(out_reader.is_finished() && err_reader.is_finished()) && Instant::now() < grace {
+        thread::sleep(POLL_INTERVAL);
+    }
+    (
+        std::mem::take(&mut *out_buf.lock().unwrap()),
+        std::mem::take(&mut *err_buf.lock().unwrap()),
+    )
 }
 
 /// stdout, then stderr if any, as the transcript. Invalid UTF-8 is replaced,
@@ -237,7 +266,10 @@ mod tests {
     fn run_exits_with_code_and_transcript() {
         let cmd = HarnessCommand {
             program: "sh".to_string(),
-            args: vec!["-c".to_string(), "echo out; echo err >&2; exit 3".to_string()],
+            args: vec![
+                "-c".to_string(),
+                "echo out; echo err >&2; exit 3".to_string(),
+            ],
         };
         match run(&cmd, Path::new("/tmp"), None).unwrap() {
             HarnessOutcome::Exited { code, transcript } => {
@@ -254,7 +286,10 @@ mod tests {
     fn run_times_out_and_kills_the_child() {
         let cmd = HarnessCommand {
             program: "sh".to_string(),
-            args: vec!["-c".to_string(), "echo started; sleep 30; echo done".to_string()],
+            args: vec![
+                "-c".to_string(),
+                "echo started; sleep 30; echo done".to_string(),
+            ],
         };
         let t0 = Instant::now();
         let outcome = run(&cmd, Path::new("/tmp"), Some(Duration::from_secs(1))).unwrap();
@@ -266,8 +301,10 @@ mod tests {
             }
             HarnessOutcome::Exited { .. } => panic!("must time out, not exit"),
         }
+        // The kill lands near the 1s deadline; the reader grace period only
+        // covers a grandchild holding the pipe open, not the wait itself.
         assert!(
-            elapsed < Duration::from_secs(15),
+            elapsed < Duration::from_secs(10),
             "the child must be killed near the deadline, took {elapsed:?}"
         );
     }
