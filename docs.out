@@ -1,2 +1,4 @@
-check-docs: ./target/debug/stexo not built — run `cargo build` first
-docs exit=2
+commands and flags
+links and anchors
+docs: the CLI reference matches the binary, and every link resolves
+docs exit=0

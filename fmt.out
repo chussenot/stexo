@@ -1,4 +1,4 @@
-Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:232:
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:233:
      let (fm, instructions) = split_frontmatter(&text)
          .with_context(|| format!("{} is not a worker file", path.display()))?;
      if let Some(m) = fm.as_mapping() {
@@ -11,7 +11,7 @@ Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:232:
      }
      let frontmatter: WorkerFrontmatter = serde_yaml::from_value(fm)
          .with_context(|| format!("cannot parse frontmatter of {}", path.display()))?;
-Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:293:
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:294:
      validate_name(worker)?;
      let mut names: Vec<String> = Vec::new();
      collect_skills(&safe_join(root, "skills")?, &mut names)?;
@@ -23,7 +23,7 @@ Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:293:
      names.sort();
      Ok(names)
  }
-Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:305:
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:306:
      };
      for e in rd.flatten() {
          let p = e.path();
@@ -34,7 +34,7 @@ Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:305:
          if md.file_type().is_symlink() {
              bail!(
                  "{} is a symlink; a factory tree must not cross symlinks (SPEC §2)",
-Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:396:
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:397:
      if let Some(repos) = raw.get("repositories").and_then(|v| v.as_sequence()) {
          for (i, r) in repos.iter().enumerate() {
              if let Some(m) = r.as_mapping() {
@@ -47,7 +47,7 @@ Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:396:
              }
          }
      }
-Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:445:
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:446:
      fn duplicate_yaml_keys_are_rejected() {
          let r: Result<FactoryYaml, _> =
              serde_yaml::from_str("schemaVersion: \"0.1\"\nschemaVersion: \"0.2\"\nname: x\n");
@@ -59,7 +59,7 @@ Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:445:
      }
  
      #[test]
-Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:465:
+Diff in /home/runner/work/stexo/stexo/src/definition/loader.rs:466:
  
      #[test]
      fn load_factory_allows_x_extension_keys() {
