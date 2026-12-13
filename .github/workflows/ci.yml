@@ -97,6 +97,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: run gates, capture output (cold target)
         run: |
+          set +e
           echo "HEAD=$(git rev-parse HEAD)"
           mkdir -p logs-wt
           cargo fmt --check > logs-wt/fmt.out 2>&1; echo "exit=$?" >> logs-wt/fmt.out
