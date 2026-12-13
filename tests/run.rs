@@ -298,6 +298,66 @@ fn run_reports_agent_failure() {
 }
 
 #[test]
+fn show_reads_back_a_run_and_its_events() {
+    let ws = temp_dir("show");
+    let out = stexo()
+        .args([
+            "run",
+            "--factory",
+            FIXTURE,
+            "--stage",
+            "review",
+            "--workspace",
+        ])
+        .arg(&ws)
+        .arg("--dry-run")
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+
+    let runs: Vec<_> = fs::read_dir(ws.join("runs")).unwrap().flatten().collect();
+    assert_eq!(runs.len(), 1);
+    let run_id = runs[0].file_name().to_str().unwrap().to_string();
+
+    let out = stexo()
+        .args(["show", &run_id, "--workspace"])
+        .arg(&ws)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let s = String::from_utf8(out.stdout).unwrap();
+    assert!(s.contains("status:     dry-run"), "{s}");
+    assert!(s.contains("run.created"), "{s}");
+    assert!(s.contains("plan.resolved"), "{s}");
+
+    let out = stexo()
+        .args(["show", &run_id, "--workspace"])
+        .arg(&ws)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["result"]["status"], "dry-run");
+    assert_eq!(v["result"]["runId"], run_id);
+    assert!(v["events"].as_array().unwrap().len() >= 4);
+
+    let out = stexo()
+        .args(["show", "no-such-run", "--workspace"])
+        .arg(&ws)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no run"));
+
+    let _ = fs::remove_dir_all(&ws);
+}
+
+#[test]
 fn run_unknown_stage_fails_with_reason() {
     let ws = temp_dir("nope");
     let out = stexo()

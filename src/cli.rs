@@ -30,10 +30,14 @@ pub enum Command {
     Hello(HelloArgs),
     /// Generate shell completions from the command tree.
     Completion(CompletionArgs),
+    /// Validate a factory definition and report what stexo does with it.
+    Check(CheckArgs),
     /// Resolve an OFS blueprint stage into an execution plan (no agent launched).
     Resolve(ResolveArgs),
     /// Execute an OFS blueprint stage: workspace, agent, structured result.
     Run(RunArgs),
+    /// Read back one run's result and event ledger from the workspace.
+    Show(ShowArgs),
 }
 
 #[derive(Debug, Args)]
@@ -48,6 +52,13 @@ pub struct CompletionArgs {
     /// The shell to generate completions for.
     #[arg(value_enum)]
     pub shell: Shell,
+}
+
+#[derive(Debug, Args)]
+pub struct CheckArgs {
+    /// Directory containing factory.yaml.
+    #[arg(long, default_value = ".")]
+    pub factory: String,
 }
 
 #[derive(Debug, Args)]
@@ -81,4 +92,17 @@ pub struct RunArgs {
     /// Prepare the workspace and print the agent command without spawning it.
     #[arg(long)]
     pub dry_run: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ShowArgs {
+    /// Run id: the directory name under <workspace>/runs/.
+    pub run_id: String,
+    /// Directory containing factory.yaml; the workspace base defaults to
+    /// <factory>/.stexo.
+    #[arg(long, default_value = ".")]
+    pub factory: String,
+    /// Workspace base directory; overrides <factory>/.stexo.
+    #[arg(long)]
+    pub workspace: Option<String>,
 }

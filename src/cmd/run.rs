@@ -203,7 +203,7 @@ fn run_prompt(plan: &resolver::ExecutionPlan, args: &RunArgs) -> String {
     parts.join("\n\n")
 }
 
-fn print_result(r: &RunResult) {
+pub(crate) fn print_result(r: &RunResult) {
     println!("run {} (attempt {})", r.run_id, r.attempt_id);
     println!(
         "  factory:    {} (schemaVersion {}, sha256 {}…)",
