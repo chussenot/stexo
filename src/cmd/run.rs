@@ -10,7 +10,7 @@ use chrono::Utc;
 
 use crate::cli::RunArgs;
 use crate::definition::{digest, loader, resolver};
-use crate::execution::{events, harness, result::RunResult, result, workspace};
+use crate::execution::{events, harness, result, result::RunResult, workspace};
 
 pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
     let def = loader::load_factory(Path::new(&args.factory))?;
@@ -27,7 +27,10 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
     let run_id = ws.run_id.clone();
     let events_path = ws.dir.join("events.jsonl");
     let emit = |name: &str, detail: Option<serde_json::Value>| {
-        let _ = events::append(&events_path, &events::event(&run_id, ws.attempt, name, detail));
+        let _ = events::append(
+            &events_path,
+            &events::event(&run_id, ws.attempt, name, detail),
+        );
     };
 
     emit(
@@ -78,7 +81,10 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
             })),
         );
         if code == Some(0) {
-            emit("harness.completed", Some(serde_json::json!({"exitCode": 0})));
+            emit(
+                "harness.completed",
+                Some(serde_json::json!({"exitCode": 0})),
+            );
         } else {
             emit(
                 "harness.failed",

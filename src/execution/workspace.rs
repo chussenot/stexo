@@ -113,7 +113,12 @@ pub fn prepare(
     fs::write(&instructions, instructions_md(plan))
         .with_context(|| format!("cannot write {}", instructions.display()))?;
 
-    copy_skills(factory_root, &plan.worker_id, &plan.skills, &dir.join("skills"))?;
+    copy_skills(
+        factory_root,
+        &plan.worker_id,
+        &plan.skills,
+        &dir.join("skills"),
+    )?;
 
     Ok(Workspace {
         dir,
@@ -248,7 +253,10 @@ mod tests {
         let def = loader::load_factory(&root).unwrap();
         let plan = resolver::resolve(&def, "review").unwrap();
         let copied = copy_skills(&root, "implement", &plan.skills, &dest).unwrap();
-        assert_eq!(copied, vec!["pr-flow".to_string(), "repo-hygiene".to_string()]);
+        assert_eq!(
+            copied,
+            vec!["pr-flow".to_string(), "repo-hygiene".to_string()]
+        );
         assert!(dest.join("pr-flow/SKILL.md").is_file());
         assert!(dest.join("repo-hygiene/SKILL.md").is_file());
         let _ = fs::remove_dir_all(&dest);

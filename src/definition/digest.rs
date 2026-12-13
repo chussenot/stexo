@@ -28,6 +28,8 @@ mod tests {
     fn sha256_hex_is_lowercase_64_chars() {
         let d = sha256_hex(b"stexo");
         assert_eq!(d.len(), 64);
-        assert!(d.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert!(d
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
     }
 }

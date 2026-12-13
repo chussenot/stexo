@@ -65,11 +65,19 @@ mod tests {
         append(&p, &event("r1", 1, "run.created", None)).unwrap();
         append(
             &p,
-            &event("r1", 1, "plan.resolved", Some(serde_json::json!({"planSha256": "ab"}))),
+            &event(
+                "r1",
+                1,
+                "plan.resolved",
+                Some(serde_json::json!({"planSha256": "ab"})),
+            ),
         )
         .unwrap();
         let text = fs::read_to_string(&p).unwrap();
-        let lines: Vec<serde_json::Value> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        let lines: Vec<serde_json::Value> = text
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0]["event"], "run.created");
         assert_eq!(lines[0]["runId"], "r1");

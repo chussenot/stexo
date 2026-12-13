@@ -85,14 +85,16 @@ fn dry_run_prepares_workspace_and_prints_command() {
     assert_eq!(plan["contractVersion"], 1);
     assert!(!plan["unsupported"].as_array().unwrap().is_empty());
     assert_eq!(
-        plan["skills"].as_array().unwrap()[0]["sha256"].as_str().unwrap().len(),
+        plan["skills"].as_array().unwrap()[0]["sha256"]
+            .as_str()
+            .unwrap()
+            .len(),
         64
     );
 
     // manifest.json ties the run to the factory and plan digests.
     let manifest: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(run_dir.join("manifest.json")).unwrap())
-            .unwrap();
+        serde_json::from_str(&fs::read_to_string(run_dir.join("manifest.json")).unwrap()).unwrap();
     assert_eq!(manifest["contractVersion"], 1);
     assert_eq!(manifest["runId"], run_id);
     assert_eq!(manifest["attempt"], 1);
@@ -110,7 +112,12 @@ fn dry_run_prepares_workspace_and_prints_command() {
         .collect();
     assert_eq!(
         names,
-        vec!["run.created", "plan.resolved", "workspace.prepared", "run.completed"]
+        vec![
+            "run.created",
+            "plan.resolved",
+            "workspace.prepared",
+            "run.completed"
+        ]
     );
 
     let instructions = fs::read_to_string(run_dir.join("instructions.md")).unwrap();
