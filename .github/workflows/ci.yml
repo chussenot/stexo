@@ -105,28 +105,18 @@ jobs:
           cargo test > logs-wt/test.out 2>&1; echo "exit=$?" >> logs-wt/test.out
           bash scripts/check-docs.sh > logs-wt/docs.out 2>&1; echo "exit=$?" >> logs-wt/docs.out
           bash scripts/check-lines.sh github > logs-wt/lines.out 2>&1; echo "exit=$?" >> logs-wt/lines.out
-      - name: push gate logs to ci-logs under probe/<run-id>/
+      - name: push gate logs to a fresh ci-probe-<run-id> branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin ci-logs 2>/dev/null && git checkout -b ci-logs FETCH_HEAD || git checkout -b ci-logs
-          mkdir -p "probe/${{ github.run_id }}"
-          cp logs-wt/*.out "probe/${{ github.run_id }}/"
-          git add -A 'probe/'
-          git commit -m "ci: probe gate logs [skip ci]" || true
-          git push origin ci-logs || true
-          git checkout -
-      - name: cargo fmt, push back to this branch
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set +e
-          cargo fmt
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "style: apply cargo fmt [skip ci]" || true
-          git push origin HEAD:${{ github.head_ref }} || true
+          cp -r logs-wt /tmp/logs-wt
+          git checkout --orphan "ci-probe-${{ github.run_id }}"
+          git rm -rf --quiet . 2>/dev/null
+          mkdir probe
+          cp /tmp/logs-wt/*.out probe/
+          git add probe
+          git commit -m "ci: probe gate logs"
+          git push origin "ci-probe-${{ github.run_id }}"
