@@ -116,8 +116,8 @@ pub fn run(
         .stderr(Stdio::piped())
         .spawn()
         .with_context(|| format!("cannot spawn {}", cmd.display()))?;
-    let mut stdout = child.stdout.take().expect("stdout was piped");
-    let mut stderr = child.stderr.take().expect("stderr was piped");
+    let stdout = child.stdout.take().expect("stdout was piped");
+    let stderr = child.stderr.take().expect("stderr was piped");
     // Reader threads append chunks into shared buffers as they arrive, so
     // the transcript is never lost even if a reader is still blocked on a
     // pipe a grandchild kept open after we killed the direct child.
