@@ -17,7 +17,7 @@
 //! past the deadline the child is killed and the outcome is `TimedOut`.
 //! Adding a harness means adding one match arm here, nothing else.
 
-use std::io::Read as _;
+use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
