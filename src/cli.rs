@@ -92,6 +92,10 @@ pub struct RunArgs {
     /// Prepare the workspace and print the agent command without spawning it.
     #[arg(long)]
     pub dry_run: bool,
+    /// Kill the agent if it runs longer than this many seconds; the run is
+    /// then recorded as `cancelled` (exit code `1`).
+    #[arg(long)]
+    pub timeout: Option<u64>,
 }
 
 #[derive(Debug, Args)]

@@ -297,6 +297,58 @@ fn run_reports_agent_failure() {
     let _ = fs::remove_dir_all(&ws);
 }
 
+#[cfg(unix)]
+#[test]
+fn run_timeout_cancels_the_run() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Instant;
+
+    let ws = temp_dir("timeout");
+    let fake = ws.join("fake-claude");
+    fs::write(&fake, "#!/bin/sh\necho started\nsleep 30\necho done\n").unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let t0 = Instant::now();
+    let out = stexo()
+        .args([
+            "run",
+            "--factory",
+            FIXTURE,
+            "--stage",
+            "review",
+            "--workspace",
+        ])
+        .arg(&ws)
+        .args(["--timeout", "1"])
+        .env("STEXO_HARNESS_BIN", &fake)
+        .output()
+        .unwrap();
+    let elapsed = t0.elapsed();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        elapsed < std::time::Duration::from_secs(20),
+        "the agent must be killed near the 1s deadline, took {elapsed:?}"
+    );
+
+    let (run_id, result) = run_result(&ws);
+    assert_eq!(result["status"], "cancelled");
+    assert_eq!(result["exitCode"], serde_json::Value::Null);
+
+    let events = fs::read_to_string(ws.join("runs").join(&run_id).join("events.jsonl")).unwrap();
+    assert!(events.contains("harness.failed"), "{events}");
+    assert!(events.contains("\"reason\":\"timeout\""), "{events}");
+    assert!(events.contains("run.cancelled"), "{events}");
+    assert!(!events.contains("run.completed"), "{events}");
+
+    // The partial transcript is kept as evidence.
+    let transcript =
+        fs::read_to_string(ws.join("runs").join(&run_id).join("transcript.md")).unwrap();
+    assert!(transcript.contains("started"), "{transcript}");
+    assert!(!transcript.contains("done"), "{transcript}");
+
+    let _ = fs::remove_dir_all(&ws);
+}
+
 #[test]
 fn show_reads_back_a_run_and_its_events() {
     let ws = temp_dir("show");
