@@ -83,3 +83,37 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: cog check --ignore-merge-commits "${BASE}..HEAD"
+
+  # TEMPORARY (probe branch only): dump every job log of this run to the
+  # ci-logs branch so failures can be read from this environment.
+  logs:
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ci-logs
+          path: logs-wt
+      - name: Dump job logs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -e
+          mkdir -p logs-wt/logs
+          ids=$(curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/chussenot/stexo/actions/runs/$RUN_ID/jobs?per_page=100" \
+            | python3 -c "import sys,json; d=json.load(sys.stdin); print(' '.join(str(j['id']) for j in d.get('jobs',[])))")
+          for id in $ids; do
+            curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/chussenot/stexo/actions/jobs/$id/logs" \
+              > "logs-wt/logs/job-$id.log" || true
+          done
+          cd logs-wt
+          git config user.email "ci@stexo.local"
+          git config user.name "stexo-ci"
+          git add -A
+          git commit -m "ci: dump logs for run $RUN_ID [skip ci]" || true
+          git push origin HEAD:ci-logs
