@@ -84,39 +84,3 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: cog check --ignore-merge-commits "${BASE}..HEAD"
 
-
-  # TEMPORARY: debug job — re-runs the gates with a cold target dir, pushes
-  # raw output to the ci-logs branch, and pushes `cargo fmt` output back to
-  # this PR branch. Remove before merge.
-  debug:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: run gates, capture output (cold target)
-        run: |
-          set +e
-          echo "HEAD=$(git rev-parse HEAD)"
-          mkdir -p logs-wt
-          cargo fmt --check > logs-wt/fmt.out 2>&1; echo "exit=$?" >> logs-wt/fmt.out
-          cargo clippy --all-targets --all-features -- -D warnings > logs-wt/clippy.out 2>&1; echo "exit=$?" >> logs-wt/clippy.out
-          cargo test > logs-wt/test.out 2>&1; echo "exit=$?" >> logs-wt/test.out
-          bash scripts/check-docs.sh > logs-wt/docs.out 2>&1; echo "exit=$?" >> logs-wt/docs.out
-          bash scripts/check-lines.sh github > logs-wt/lines.out 2>&1; echo "exit=$?" >> logs-wt/lines.out
-      - name: push gate logs to a fresh ci-probe-<run-id> branch
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set +e
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          cp -r logs-wt /tmp/logs-wt
-          git checkout --orphan "ci-probe-${{ github.run_id }}"
-          git rm -rf --quiet . 2>/dev/null
-          mkdir probe
-          cp /tmp/logs-wt/*.out probe/
-          git add probe
-          git commit -m "ci: probe gate logs"
-          git push origin "ci-probe-${{ github.run_id }}"
