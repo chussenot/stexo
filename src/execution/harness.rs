@@ -13,15 +13,22 @@
 //!
 //! This module is the whole harness boundary: `build_command` is the only
 //! place that knows what a harness command line looks like, and `run` is the
-//! only place that spawns a child process. Adding a harness means adding one
-//! match arm here, nothing else.
+//! only place that spawns a child process. `run` takes an optional timeout:
+//! past the deadline the child is killed and the outcome is `TimedOut`.
+//! Adding a harness means adding one match arm here, nothing else.
 
+use std::io::Read as _;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context, Result};
 
 use crate::definition::resolver::ExecutionPlan;
+
+/// How long to wait between two liveness polls of a running child.
+const POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 /// The command line that runs the agent.
 #[derive(Debug)]
@@ -74,23 +81,88 @@ pub fn build_command(plan: &ExecutionPlan, run_dir: &Path, prompt: &str) -> Resu
     }
 }
 
+/// How a spawned agent process ended.
+#[derive(Debug)]
+pub enum HarnessOutcome {
+    /// The process exited on its own. `code` is None when it died on a
+    /// signal. `transcript` is stdout, then stderr if any.
+    Exited { code: Option<i32>, transcript: String },
+    /// The timeout elapsed first: the child was killed, and `transcript`
+    /// holds whatever it had printed until then.
+    TimedOut { transcript: String },
+}
+
 /// Spawn the command in the run directory and capture its transcript.
-/// Returns the exit code (None if the process was killed by a signal) and
-/// the captured output.
-pub fn run(cmd: &HarnessCommand, run_dir: &Path) -> Result<(Option<i32>, String)> {
-    let out = Command::new(&cmd.program)
+///
+/// With `timeout`, the child is polled and killed once the deadline
+/// passes; the outcome is then `TimedOut`. Without it, this waits for the
+/// child indefinitely. Std only: two reader threads drain stdout/stderr so
+/// a chatty child cannot deadlock on a full pipe, and the main thread polls
+/// `try_wait`.
+pub fn run(
+    cmd: &HarnessCommand,
+    run_dir: &Path,
+    timeout: Option<Duration>,
+) -> Result<HarnessOutcome> {
+    let mut child = Command::new(&cmd.program)
         .args(&cmd.args)
         .current_dir(run_dir)
-        .output()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .with_context(|| format!("cannot spawn {}", cmd.display()))?;
-    let mut transcript = String::from_utf8_lossy(&out.stdout).into_owned();
-    if !out.stderr.is_empty() {
+    let mut stdout = child.stdout.take().expect("stdout was piped");
+    let mut stderr = child.stderr.take().expect("stderr was piped");
+    let out_reader = thread::spawn(move || {
+        let mut b = Vec::new();
+        let _ = stdout.read_to_end(&mut b);
+        b
+    });
+    let err_reader = thread::spawn(move || {
+        let mut b = Vec::new();
+        let _ = stderr.read_to_end(&mut b);
+        b
+    });
+
+    let deadline = timeout.map(|t| Instant::now() + t);
+    loop {
+        if let Some(status) = child.try_wait()? {
+            let transcript = merge(
+                out_reader.join().unwrap_or_default(),
+                err_reader.join().unwrap_or_default(),
+            );
+            return Ok(HarnessOutcome::Exited {
+                code: status.code(),
+                transcript,
+            });
+        }
+        if let Some(d) = deadline {
+            if Instant::now() >= d {
+                let _ = child.kill();
+                let _ = child.wait();
+                let transcript = merge(
+                    out_reader.join().unwrap_or_default(),
+                    err_reader.join().unwrap_or_default(),
+                );
+                return Ok(HarnessOutcome::TimedOut { transcript });
+            }
+        }
+        thread::sleep(POLL_INTERVAL);
+    }
+}
+
+/// stdout, then stderr if any, as the transcript. Invalid UTF-8 is replaced,
+/// as `String::from_utf8_lossy` always did.
+fn merge(stdout: Vec<u8>, stderr: Vec<u8>) -> String {
+    let mut transcript = String::from_utf8_lossy(&stdout).into_owned();
+    if !stderr.is_empty() {
         if !transcript.is_empty() && !transcript.ends_with('\n') {
             transcript.push('\n');
         }
-        transcript.push_str(&String::from_utf8_lossy(&out.stderr));
+        transcript.push_str(&String::from_utf8_lossy(&stderr));
     }
-    Ok((out.status.code(), transcript))
+    transcript
 }
 
 #[cfg(test)]
@@ -158,5 +230,45 @@ mod tests {
         plan.harness_type = None;
         let err = build_command(&plan, Path::new("/tmp/run-x"), "do it").unwrap_err();
         assert!(format!("{err:#}").contains("no harness type"), "{err:#}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_exits_with_code_and_transcript() {
+        let cmd = HarnessCommand {
+            program: "sh".to_string(),
+            args: vec!["-c".to_string(), "echo out; echo err >&2; exit 3".to_string()],
+        };
+        match run(&cmd, Path::new("/tmp"), None).unwrap() {
+            HarnessOutcome::Exited { code, transcript } => {
+                assert_eq!(code, Some(3));
+                assert!(transcript.contains("out"), "{transcript}");
+                assert!(transcript.contains("err"), "{transcript}");
+            }
+            HarnessOutcome::TimedOut { .. } => panic!("must exit, not time out"),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_times_out_and_kills_the_child() {
+        let cmd = HarnessCommand {
+            program: "sh".to_string(),
+            args: vec!["-c".to_string(), "echo started; sleep 30; echo done".to_string()],
+        };
+        let t0 = Instant::now();
+        let outcome = run(&cmd, Path::new("/tmp"), Some(Duration::from_secs(1))).unwrap();
+        let elapsed = t0.elapsed();
+        match outcome {
+            HarnessOutcome::TimedOut { transcript } => {
+                assert!(transcript.contains("started"), "{transcript}");
+                assert!(!transcript.contains("done"), "{transcript}");
+            }
+            HarnessOutcome::Exited { .. } => panic!("must time out, not exit"),
+        }
+        assert!(
+            elapsed < Duration::from_secs(15),
+            "the child must be killed near the deadline, took {elapsed:?}"
+        );
     }
 }

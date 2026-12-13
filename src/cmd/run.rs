@@ -69,35 +69,66 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
             "harness.started",
             Some(serde_json::json!({"command": cmd.display()})),
         );
-        let (code, transcript) = harness::run(&cmd, &ws.dir)?;
-        let transcript_path = ws.dir.join("transcript.md");
-        fs::write(&transcript_path, &transcript)
-            .with_context(|| format!("cannot write {}", transcript_path.display()))?;
-        emit(
-            "harness.stdout",
-            Some(serde_json::json!({
-                "sha256": digest::sha256_hex(transcript.as_bytes()),
-                "bytes": transcript.len(),
-            })),
-        );
-        if code == Some(0) {
-            emit(
-                "harness.completed",
-                Some(serde_json::json!({"exitCode": 0})),
-            );
-        } else {
-            emit(
-                "harness.failed",
-                Some(serde_json::json!({"exitCode": code})),
-            );
+        let timeout = args.timeout.map(std::time::Duration::from_secs);
+        match harness::run(&cmd, &ws.dir, timeout)? {
+            harness::HarnessOutcome::Exited { code, transcript } => {
+                let transcript_path = ws.dir.join("transcript.md");
+                fs::write(&transcript_path, &transcript)
+                    .with_context(|| format!("cannot write {}", transcript_path.display()))?;
+                emit(
+                    "harness.stdout",
+                    Some(serde_json::json!({
+                        "sha256": digest::sha256_hex(transcript.as_bytes()),
+                        "bytes": transcript.len(),
+                    })),
+                );
+                if code == Some(0) {
+                    emit(
+                        "harness.completed",
+                        Some(serde_json::json!({"exitCode": 0})),
+                    );
+                } else {
+                    emit(
+                        "harness.failed",
+                        Some(serde_json::json!({"exitCode": code})),
+                    );
+                }
+                let status = if code == Some(0) { "success" } else { "failed" };
+                (
+                    status.to_string(),
+                    code,
+                    Some(cmd.display()),
+                    Some(transcript_path.display().to_string()),
+                )
+            }
+            harness::HarnessOutcome::TimedOut { transcript } => {
+                // The child was killed after --timeout: keep whatever it
+                // printed as evidence, then record the run as cancelled.
+                let transcript_path = ws.dir.join("transcript.md");
+                fs::write(&transcript_path, &transcript)
+                    .with_context(|| format!("cannot write {}", transcript_path.display()))?;
+                emit(
+                    "harness.stdout",
+                    Some(serde_json::json!({
+                        "sha256": digest::sha256_hex(transcript.as_bytes()),
+                        "bytes": transcript.len(),
+                    })),
+                );
+                emit(
+                    "harness.failed",
+                    Some(serde_json::json!({
+                        "reason": "timeout",
+                        "timeoutSecs": args.timeout,
+                    })),
+                );
+                (
+                    "cancelled".to_string(),
+                    None,
+                    Some(cmd.display()),
+                    Some(transcript_path.display().to_string()),
+                )
+            }
         }
-        let status = if code == Some(0) { "success" } else { "failed" };
-        (
-            status.to_string(),
-            code,
-            Some(cmd.display()),
-            Some(transcript_path.display().to_string()),
-        )
     };
 
     let finished = Utc::now();
@@ -142,10 +173,10 @@ pub fn run(args: &RunArgs, json: bool) -> Result<u8> {
         .with_context(|| format!("cannot write {}", result_json.display()))?;
 
     emit(
-        if result.status == "success" || result.status == "dry-run" {
-            "run.completed"
-        } else {
-            "run.failed"
+        match result.status.as_str() {
+            "success" | "dry-run" => "run.completed",
+            "cancelled" => "run.cancelled",
+            _ => "run.failed",
         },
         Some(serde_json::json!({
             "status": result.status,

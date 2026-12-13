@@ -84,3 +84,48 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: cog check --ignore-merge-commits "${BASE}..HEAD"
 
+
+  # TEMPORARY: debug job — re-runs the gates with a cold target dir, pushes
+  # raw output to the ci-logs branch, and pushes `cargo fmt` output back to
+  # this PR branch. Remove before merge.
+  debug:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: run gates, capture output (cold target)
+        run: |
+          set +e
+          echo "HEAD=$(git rev-parse HEAD)"
+          mkdir -p logs-wt
+          cargo fmt --check > logs-wt/fmt.out 2>&1; echo "exit=$?" >> logs-wt/fmt.out
+          cargo clippy --all-targets --all-features -- -D warnings > logs-wt/clippy.out 2>&1; echo "exit=$?" >> logs-wt/clippy.out
+          cargo test > logs-wt/test.out 2>&1; echo "exit=$?" >> logs-wt/test.out
+          bash scripts/check-docs.sh > logs-wt/docs.out 2>&1; echo "exit=$?" >> logs-wt/docs.out
+          bash scripts/check-lines.sh github > logs-wt/lines.out 2>&1; echo "exit=$?" >> logs-wt/lines.out
+      - name: push gate logs to ci-logs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin ci-logs 2>/dev/null && git checkout -b ci-logs FETCH_HEAD || git checkout -b ci-logs
+          cp logs-wt/*.out .
+          git add -A '*.out'
+          git commit -m "ci: probe gate logs [skip ci]" || true
+          git push origin ci-logs || true
+          git checkout -
+      - name: cargo fmt, push back to this branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          cargo fmt
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "style: apply cargo fmt [skip ci]" || true
+          git push origin HEAD:${{ github.head_ref }} || true

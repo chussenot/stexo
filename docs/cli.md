@@ -90,7 +90,7 @@ prepare a run workspace, invoke the agent harness, and write a structured
 result. Phase 2 of the adapter.
 
 ```
-stexo run --factory <DIR> --stage <NAME> [--repo <OWNER/NAME>] [--ref <REF>] [--workspace <DIR>] [--dry-run] [--json]
+stexo run --factory <DIR> --stage <NAME> [--repo <OWNER/NAME>] [--ref <REF>] [--workspace <DIR>] [--dry-run] [--timeout <SECS>] [--json]
 ```
 
 - `--factory <DIR>` — directory containing `factory.yaml` (default: `.`)
@@ -99,6 +99,7 @@ stexo run --factory <DIR> --stage <NAME> [--repo <OWNER/NAME>] [--ref <REF>] [--
 - `--ref <REF>` — git ref (branch, tag or commit) the stage runs against
 - `--workspace <DIR>` — workspace base; the run lives in `<DIR>/runs/<run-id>` (default: `<factory>/.stexo`)
 - `--dry-run` — prepare the workspace and print the agent command without spawning it; the result status is `dry-run`
+- `--timeout <SECS>` — kill the agent after this many seconds; the run is recorded as `cancelled` with a `harness.failed` event carrying `reason: "timeout"` and a terminal `run.cancelled` event (exit code `1`). No timeout by default, and stexo never retries a run on its own
 - `--json` — emit the run result as JSON instead of the human digest
 
 The run workspace `<workspace>/runs/<run-id>/` holds `manifest.json` (run
@@ -108,7 +109,7 @@ digest, and skills record which scope won), `instructions.md` (worker body
 plus stage prompt), `skills/` (a full copy of every skill directory the plan
 resolved), `events.jsonl` (the append-only lifecycle ledger: run.created,
 plan.resolved, workspace.prepared, harness.started, harness.stdout,
-harness.completed/failed, run.completed/failed), and after the agent ran,
+harness.completed/failed, run.completed/failed/cancelled), and after the agent ran,
 `transcript.md` and `result.json`. One JSON line per run is also appended to
 `<workspace>/runs.jsonl`, ledger-style, so a fleet of runs can be read back as
 a stream.
@@ -132,7 +133,7 @@ The agent command follows the plan's harness type. `claude-code` runs the
 A `model` without an explicit `harness.type` resolves to the default harness
 (`claude-code`). Set `STEXO_HARNESS_BIN` to point at another `claude` build.
 The exit code is `0` when the run succeeds (or is a dry run), `1` on a hard
-error or when the agent exits non-zero.
+error, when the agent exits non-zero, or when the run is cancelled by `--timeout`.
 
 `--repo` and `--ref` are recorded verbatim in the result: stexo does not check
 out repositories, so there is no resolved commit to report, and the result
