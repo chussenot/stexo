@@ -1,0 +1,6 @@
+schemaVersion: "0.1"
+name: bad
+repositories: []
+workerDefaults:
+  model: claude-sonnet-4-6
+bogusKey: 1

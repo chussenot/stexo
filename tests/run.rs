@@ -52,11 +52,13 @@ fn dry_run_prepares_workspace_and_prints_command() {
     );
     let s = String::from_utf8(out.stdout).unwrap();
     assert!(s.contains("status:     dry-run"), "{s}");
+    assert!(s.contains("attempt 1"), "{s}");
     assert!(s.contains("--append-system-prompt-file"), "{s}");
 
     let (run_id, result) = run_result(&ws);
     assert!(run_id.ends_with("-review"), "{run_id}");
     assert_eq!(result["status"], "dry-run");
+    assert_eq!(result["attemptId"], 1);
     assert_eq!(result["stageId"], "review");
     assert_eq!(result["workerId"], "implement");
     assert_eq!(result["harnessType"], "claude-code");
@@ -70,6 +72,7 @@ fn dry_run_prepares_workspace_and_prints_command() {
     let plan: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(plan["stageId"], "review");
     assert_eq!(plan["workerId"], "implement");
+    assert!(plan["unsupported"].as_array().unwrap().len() >= 1);
 
     let instructions = fs::read_to_string(run_dir.join("instructions.md")).unwrap();
     assert!(
@@ -88,6 +91,45 @@ fn dry_run_prepares_workspace_and_prints_command() {
     assert_eq!(ledger.lines().count(), 1, "{ledger}");
     let line: serde_json::Value = serde_json::from_str(ledger.trim()).unwrap();
     assert_eq!(line["runId"], run_id);
+    assert_eq!(line["attemptId"], 1);
+
+    let _ = fs::remove_dir_all(&ws);
+}
+
+#[test]
+fn two_runs_of_the_same_stage_get_distinct_dirs() {
+    let ws = temp_dir("collide");
+    for _ in 0..2 {
+        let out = stexo()
+            .args([
+                "run",
+                "--factory",
+                FIXTURE,
+                "--stage",
+                "review",
+                "--workspace",
+            ])
+            .arg(&ws)
+            .arg("--dry-run")
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+    }
+    let runs = ws.join("runs");
+    let entries: Vec<_> = fs::read_dir(&runs).unwrap().flatten().collect();
+    // Two runs in the same second must not overwrite each other: the second
+    // lands in a suffixed directory.
+    assert_eq!(entries.len(), 2, "two run dirs under {}", runs.display());
+    let ledger = fs::read_to_string(ws.join("runs.jsonl")).unwrap();
+    assert_eq!(ledger.lines().count(), 2, "{ledger}");
+    let ids: Vec<String> = ledger
+        .lines()
+        .map(|l| {
+            let v: serde_json::Value = serde_json::from_str(l).unwrap();
+            v["runId"].as_str().unwrap().to_string()
+        })
+        .collect();
+    assert_ne!(ids[0], ids[1], "run ids must differ: {ids:?}");
 
     let _ = fs::remove_dir_all(&ws);
 }
