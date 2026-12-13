@@ -109,18 +109,29 @@ digest, and skills record which scope won), `instructions.md` (worker body
 plus stage prompt), `skills/` (a full copy of every skill directory the plan
 resolved), `events.jsonl` (the append-only lifecycle ledger: run.created,
 plan.resolved, workspace.prepared, harness.started, harness.stdout,
-harness.completed/failed, run.completed/failed/cancelled), and after the agent ran,
+harness.completed/failed, validation.passed/failed/skipped, run.completed/failed/cancelled), and after the agent ran,
 `transcript.md` and `result.json`. One JSON line per run is also appended to
 `<workspace>/runs.jsonl`, ledger-style, so a fleet of runs can be read back as
 a stream.
 
 `result.json` is a versioned, serde-generated contract (`contractVersion: 1`),
 never LLM-produced. Besides the run identity and outcome it carries
-`factorySha256` and `planSha256`, the `events` ledger path, empty
-`validations`/`artifacts` lists until a validations pass fills them,
+`factorySha256` and `planSha256`, the `events` ledger path, the `validations`
+list (filled by the validations pass below), an empty `artifacts` list,
 `resolvedCommit: null`, and a `provenance` object marking `repo` and `gitRef`
 as `reported` (recorded verbatim from the command line) and `resolvedCommit` as
 `unavailable` (stexo performs no checkout).
+
+After the harness, stexo validates the finished workspace deterministically
+and records every check in `result.json`'s `validations` and as a
+`validation.passed` / `validation.failed` / `validation.skipped` event. Each
+check has an explicit status; nothing ever silently passes. Today's checks:
+`result-json-contract` (blocking: `result.json` parses as `contractVersion: 1`),
+`plan-digest-matches-manifest` (blocking: the sha256 of the `plan.json` bytes
+equals the manifest's `planSha256`), and `transcript-nonempty`
+(informational, `skipped` on a dry run). A blocking failure marks the run
+`failed` (exit code `1`) even when the agent itself exited `0`: broken
+evidence is not a success.
 
 A run directory is never overwritten: the run id is
 `<UTC timestamp>-<stage>`, and if that directory already exists the next
