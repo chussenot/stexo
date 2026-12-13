@@ -17,8 +17,8 @@
 use std::fs;
 use std::path::Path;
 
-use super::digest;
 use super::result::{RunResult, Validation, RESULT_CONTRACT_VERSION};
+use crate::definition::digest;
 
 pub const BLOCKING: &str = "blocking";
 pub const NON_BLOCKING: &str = "non-blocking";
@@ -102,8 +102,8 @@ fn check_plan_digest(run_dir: &Path) -> Validation {
 }
 
 fn read_plan_and_manifest(run_dir: &Path) -> Result<(String, String), String> {
-    let plan_bytes = fs::read(run_dir.join("plan.json"))
-        .map_err(|e| format!("cannot read plan.json: {e}"))?;
+    let plan_bytes =
+        fs::read(run_dir.join("plan.json")).map_err(|e| format!("cannot read plan.json: {e}"))?;
     let plan_sha = digest::sha256_hex(&plan_bytes);
     let manifest_text = fs::read_to_string(run_dir.join("manifest.json"))
         .map_err(|e| format!("cannot read manifest.json: {e}"))?;
@@ -207,7 +207,11 @@ mod tests {
             finished_at: "t1".to_string(),
             duration_ms: 1,
         };
-        fs::write(dir.join("result.json"), serde_json::to_string_pretty(&r).unwrap()).unwrap();
+        fs::write(
+            dir.join("result.json"),
+            serde_json::to_string_pretty(&r).unwrap(),
+        )
+        .unwrap();
     }
 
     #[test]
@@ -217,7 +221,11 @@ mod tests {
         let plan = b"{\"contractVersion\":1}";
         fs::write(dir.join("plan.json"), plan).unwrap();
         let manifest = serde_json::json!({"planSha256": digest::sha256_hex(plan)});
-        fs::write(dir.join("manifest.json"), serde_json::to_string(&manifest).unwrap()).unwrap();
+        fs::write(
+            dir.join("manifest.json"),
+            serde_json::to_string(&manifest).unwrap(),
+        )
+        .unwrap();
         fs::write(dir.join("transcript.md"), "agent output\n").unwrap();
 
         let vs = run_validations(&dir);
@@ -233,10 +241,17 @@ mod tests {
         write_result(&dir, RESULT_CONTRACT_VERSION);
         fs::write(dir.join("plan.json"), b"tampered").unwrap();
         let manifest = serde_json::json!({"planSha256": digest::sha256_hex(b"original")});
-        fs::write(dir.join("manifest.json"), serde_json::to_string(&manifest).unwrap()).unwrap();
+        fs::write(
+            dir.join("manifest.json"),
+            serde_json::to_string(&manifest).unwrap(),
+        )
+        .unwrap();
 
         let vs = run_validations(&dir);
-        let pd = vs.iter().find(|v| v.name == "plan-digest-matches-manifest").unwrap();
+        let pd = vs
+            .iter()
+            .find(|v| v.name == "plan-digest-matches-manifest")
+            .unwrap();
         assert_eq!(pd.status, "fail");
         assert_eq!(pd.severity, BLOCKING);
         assert!(has_blocking_failure(&vs));
@@ -252,10 +267,17 @@ mod tests {
         write_result(&dir, 99);
         fs::write(dir.join("plan.json"), b"{}").unwrap();
         let manifest = serde_json::json!({"planSha256": digest::sha256_hex(b"{}")});
-        fs::write(dir.join("manifest.json"), serde_json::to_string(&manifest).unwrap()).unwrap();
+        fs::write(
+            dir.join("manifest.json"),
+            serde_json::to_string(&manifest).unwrap(),
+        )
+        .unwrap();
 
         let vs = run_validations(&dir);
-        let rc = vs.iter().find(|v| v.name == "result-json-contract").unwrap();
+        let rc = vs
+            .iter()
+            .find(|v| v.name == "result-json-contract")
+            .unwrap();
         assert_eq!(rc.status, "fail");
         assert!(has_blocking_failure(&vs));
         let _ = fs::remove_dir_all(&dir);

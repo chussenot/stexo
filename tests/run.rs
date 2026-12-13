@@ -323,7 +323,10 @@ fn dry_run_records_validations_with_explicit_statuses() {
         assert_eq!(v["severity"], "blocking", "{v}");
         assert_eq!(v["status"], "pass", "{v}");
     }
-    let tr = vals.iter().find(|v| v["name"] == "transcript-nonempty").unwrap();
+    let tr = vals
+        .iter()
+        .find(|v| v["name"] == "transcript-nonempty")
+        .unwrap();
     assert_eq!(tr["severity"], "informational");
     assert_eq!(tr["status"], "skipped", "{tr}");
 
