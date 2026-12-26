@@ -30,7 +30,7 @@ jobs:
       # Caches ~/.cargo (registry, git) and ./target, keyed on the lockfile and
       # toolchain. Must sit before the cargo steps: it restores where it stands
       # and saves in its post step.
-      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+      - uses: Swatinem/rust-cache@770a4141d216c808f6a0edd5ce7e70f2a7731e2f # v2
 
       # No toolchain action: the ubuntu-latest image ships stable Rust with
       # rustfmt and clippy already.
